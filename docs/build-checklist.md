@@ -1,0 +1,135 @@
+# Build Checklist — Step by Step
+
+**Companion to:** project-proposal.md, technical-plan.md, collaboration-workflow.md
+**How to use this:** work top to bottom, phase by phase. Don't start a phase until the previous one's checkboxes are done — later phases build directly on earlier ones. Check items off as you go so both of you can see progress at a glance.
+
+## ⚠️ Where it's actually sequential (not parallel)
+
+Almost everything in this plan runs in parallel — the exceptions below are marked inline with ⚠️ **BLOCKING**. Everywhere else, keep working on your own track; you don't need to wait.
+
+1. **Phase 1 → Phase 2 handoff:** Person B can build the API/UI against a *stub* the whole time, but can't do *real* integration testing until Person A's actual `retrieve_and_answer()` is done and matches the agreed signature.
+2. **Ingestion function:** Person B's `/ingest` endpoint needs Person A's real ingestion function to exist first — can stub the endpoint's response, but can't wire it for real until then.
+3. **Deployment order:** Person B's frontend needs the live backend URL before it can be deployed and fully tested — Person A should deploy first, then hand off the URL.
+
+---
+
+## Phase 0 — Setup (both, together, ~1 session)
+
+- [ ] Create the GitHub repo, add both of you as collaborators
+- [ ] Set up folder structure (`backend/core/`, `backend/agents/`, `backend/api/`, `frontend/`) as agreed in the workflow doc
+- [ ] Add `.gitignore` (Python + Node defaults, plus `.env`)
+- [ ] Both get a Gemini API key, add to your own local `.env` (never commit it)
+- [ ] Agree on the function signature for `retrieve_and_answer()` (see workflow doc §4) — write it down in the repo README even before it's implemented
+- [ ] Pick 2-3 test repos you'll use throughout (small, real open-source Python/JS repos — 10-50 files is a good size)
+
+---
+
+## Phase 1 — RAG Core (Person A leads, Person B stubs against it)
+
+### Person A
+- [ ] Write a script that walks a repo's file tree and lists all files
+- [ ] Implement AST-based chunking for one language first (Python's `ast` module is easiest to start with) — chunk by function/class, not fixed character count
+- [ ] Store chunk metadata alongside each chunk: file path, start line, end line, function/class name
+- [ ] Set up `sentence-transformers`, embed a batch of chunks, confirm it runs
+- [ ] Set up ChromaDB, insert embedded chunks, run a test similarity query manually
+- [ ] Write `retrieve(question) -> list[chunk]` — takes a question, returns top-k relevant chunks
+- [ ] Write `generate_answer(question, chunks) -> answer` — sends question + chunks to Gemini, returns answer text
+- [ ] Combine into `retrieve_and_answer(question) -> {answer, citations}` matching the agreed signature
+- [ ] Test on your 2-3 sample repos with 5-10 real questions each; note where retrieval quality is bad and iterate on chunking
+
+### Person B (in parallel, not blocked)
+- [ ] Build `retrieve_and_answer()` as a stub returning fake data (per workflow doc §4)
+- [ ] Set up FastAPI project skeleton, one `/ask` endpoint that calls the stub
+- [ ] Set up React project skeleton, basic chat UI (input box + message list, no styling yet)
+- [ ] Wire the chat UI to call the `/ask` endpoint and display the (stubbed) response
+
+**✅ Phase 1 done when:** Person A's real `retrieve_and_answer()` works standalone in a terminal script on real repos, AND Person B's chat UI successfully calls a (still-stubbed) `/ask` endpoint end-to-end.
+
+> ⚠️ **BLOCKING going into Phase 2:** Person B cannot swap the stub for the real function until Person A's version is done and matches the agreed signature exactly. If Person A is running behind, Person B should keep polishing the UI/UX against the stub rather than sitting idle.
+
+---
+
+## Phase 2 — Wire Core into the Web App
+
+### Person A
+- [ ] Hand off `retrieve_and_answer()` — confirm signature matches what Person B stubbed
+- [ ] Add a repo ingestion function: given a repo path/zip, run chunking + embedding + storage in one call — this is what the API will call when a user "connects" a repo
+- [ ] Help debug integration issues as Person B wires things in
+
+### Person B
+- [ ] Replace the stub in `/ask` with the real `retrieve_and_answer()`
+- [ ] Add a `/ingest` endpoint that accepts a repo (upload or path/URL) and calls Person A's ingestion function — ⚠️ **BLOCKING:** the real wiring needs Person A's ingestion function to exist first; build the endpoint against a stub in the meantime if A isn't ready yet
+- [ ] Update the frontend: add a way to connect/upload a repo before chatting
+- [ ] Render citations properly in the UI (clickable, shows file + line range)
+- [ ] Basic loading/error states in the UI (don't skip this — a demo that hangs with no feedback looks broken)
+
+**✅ Phase 2 done when:** a real user can open the web app, connect a real repo, ask a question, and get a cited answer — **this is your first fully working demo, and your safety net if later phases run late.**
+
+---
+
+## Phase 3 — Multi-Agent Layer
+
+### Person B (leads this phase)
+- [ ] Define 2-3 agent roles (e.g. Security, Performance, Architecture) and write a distinct prompt template for each — same retrieved context, different framing/instructions per role
+- [ ] Write `run_single_agent(role, change_description, chunks) -> opinion` for one agent
+- [ ] Write the orchestration loop: Round 1 = each agent gives an independent opinion using Person A's retrieval; Round 2 = each agent sees the others' Round-1 opinions and can revise once (cap it at 2 rounds — don't let it run open-ended)
+- [ ] Write a simple aggregator: combine the final opinions into one verdict (start rule-based — e.g. "any agent flags high-risk → verdict is 'needs changes'" — a judge-agent is a nice upgrade later, not required)
+- [ ] Add a `/review` endpoint that takes a feature/change description and returns the full discussion + verdict
+
+### Person A (in parallel)
+- [ ] Improve chunking to handle nested functions, classes, and basic import resolution (this raises retrieval quality noticeably)
+- [ ] Test ingestion + retrieval on a repo with a different language than your first test (confirms your chunking isn't accidentally Python-only if that matters to your scope)
+- [ ] Start drafting the report section on chunking/retrieval design decisions (do this while it's fresh, not at the end)
+
+**✅ Phase 3 done when:** submitting a feature description through `/review` returns a real multi-round discussion and a final verdict, using actual retrieved context from a connected repo.
+
+---
+
+## Phase 4 — Visualization
+
+### Person B
+- [ ] Design the visualization: a simple timeline/flow showing each agent's Round-1 opinion, Round-2 revision (if any), and the final verdict — clarity over cleverness here
+- [ ] Build it in React (React Flow works well for this, or a simpler custom timeline component if you want to avoid a new dependency)
+- [ ] Connect it to the `/review` response
+- [ ] Polish: color-code by verdict (approve/needs-changes/risky), make agent reasoning readable at a glance
+
+### Person A
+- [ ] Bug-fix pass on retrieval based on everything found in Phases 2-3
+- [ ] Help test the visualization against a variety of repos/questions to catch retrieval-driven edge cases (e.g. no relevant chunks found)
+
+**✅ Phase 4 done when:** the verdict visualization renders correctly for at least 3 different test feature-descriptions.
+
+---
+
+## Phase 5 — Deployment
+
+### Person A
+- [ ] Deploy backend (Render or Railway free tier) — confirm ChromaDB persistence works in the deployed environment, not just locally
+- [ ] Set environment variables (API keys) securely on the host, not in code
+
+### Person B
+- [ ] Deploy frontend (Vercel)
+- [ ] Point it at the deployed backend URL
+- [ ] Full end-to-end test on the live deployment, not just localhost — this catches CORS issues, env var mismatches, etc.
+
+> ⚠️ **BLOCKING:** Person B needs the live backend URL from Person A before this step can be finished for real. Person A should deploy first and hand off the URL — Person B can prep the frontend deployment config in the meantime, just can't do the final connect-and-test until the URL exists.
+
+**✅ Phase 5 done when:** you have one shareable live link that works for a stranger with no setup.
+
+---
+
+## Phase 6 — Wrap-up
+
+### Both
+- [ ] Write/finish the project report (architecture, syllabus mapping, design decisions, what you'd improve with more time)
+- [ ] Prepare a short demo script (3-5 real questions/features to run live, plus a fallback recording in case live demo/API has issues on the day)
+- [ ] Clean up the README so a professor or interviewer could understand the project from it alone
+- [ ] Add this project to your resume/portfolio with the live link
+
+---
+
+## Stretch (only after everything above is done)
+
+- [ ] Local/CLI mode with user's own API key or Ollama
+- [ ] PDF ingestion added back in
+- [ ] Auto-generated repo architecture summary
