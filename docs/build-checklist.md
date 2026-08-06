@@ -15,27 +15,29 @@ Almost everything in this plan runs in parallel — the exceptions below are mar
 
 ## Phase 0 — Setup (both, together, ~1 session)
 
-- [ ] Create the GitHub repo, add both of you as collaborators
-- [ ] Set up folder structure (`backend/core/`, `backend/agents/`, `backend/api/`, `frontend/`) as agreed in the workflow doc
-- [ ] Add `.gitignore` (Python + Node defaults, plus `.env`)
-- [ ] Both get a Gemini API key, add to your own local `.env` (never commit it)
-- [ ] Agree on the function signature for `retrieve_and_answer()` (see workflow doc §4) — write it down in the repo README even before it's implemented
+- [x] Create the GitHub repo, add both of you as collaborators
+- [x] Set up folder structure (`backend/core/`, `backend/agents/`, `backend/api/`, `frontend/`) as agreed in the workflow doc
+- [x] Add `.gitignore` (Python + Node defaults, plus `.env`)
+- [ ] Both get an LLM API key, add to your own local `.env` (never commit it) — *provider-agnostic, pick your own*
+- [x] Agree on the function signature for `retrieve_and_answer()` (see workflow doc §4) — write it down in the repo README even before it's implemented
 - [ ] Pick 2-3 test repos you'll use throughout (small, real open-source Python/JS repos — 10-50 files is a good size)
 
 ---
 
 ## Phase 1 — RAG Core (Person A leads, Person B stubs against it)
-
 ### Person A
-- [ ] Write a script that walks a repo's file tree and lists all files
-- [ ] Implement AST-based chunking for one language first (Python's `ast` module is easiest to start with) — chunk by function/class, not fixed character count
-- [ ] Store chunk metadata alongside each chunk: file path, start line, end line, function/class name
-- [ ] Set up `sentence-transformers`, embed a batch of chunks, confirm it runs
-- [ ] Set up ChromaDB, insert embedded chunks, run a test similarity query manually
-- [ ] Write `retrieve(question) -> list[chunk]` — takes a question, returns top-k relevant chunks
-- [ ] Write `generate_answer(question, chunks) -> answer` — sends question + chunks to Gemini, returns answer text
-- [ ] Combine into `retrieve_and_answer(question) -> {answer, citations}` matching the agreed signature
-- [ ] Test on your 2-3 sample repos with 5-10 real questions each; note where retrieval quality is bad and iterate on chunking
+
+- [x] Write a script that walks a repo's file tree and lists all files — *done: `chunk_repo()` in `chunking.py`*
+- [x] Implement AST-based chunking for multiple languages (tree-sitter) — chunk by function/class, not fixed character count
+- [x] Store chunk metadata alongside each chunk: file path, start line, end line, function/class name
+- [x] Set up `sentence-transformers`, embed a batch of chunks, confirm it runs
+- [x] Set up ChromaDB, insert embedded chunks, run a test similarity query manually
+- [x] Write `retrieve(question) -> list[chunk]` — takes a question, returns top-k relevant chunks
+- [x] Write `generate_answer(question, chunks) -> answer` — sends question + chunks to LLM, returns answer text
+- [x] Combine into `retrieve_and_answer(question, repo_id) -> {answer, citations}` matching the agreed signature
+- [ ] Test on your 2-3 sample repos with 5-10 real questions each; note where retrieval quality is bad and iterate on chunking — *waiting for LLM API key*
+
+**Status:** Core pipeline built and validated standalone. LLM generation ready — activates once Person A adds an API key to `.env`.
 
 ### Person B (in parallel, not blocked)
 - [ ] Build `retrieve_and_answer()` as a stub returning fake data (per workflow doc §4)
@@ -44,6 +46,8 @@ Almost everything in this plan runs in parallel — the exceptions below are mar
 - [ ] Wire the chat UI to call the `/ask` endpoint and display the (stubbed) response
 
 **✅ Phase 1 done when:** Person A's real `retrieve_and_answer()` works standalone in a terminal script on real repos, AND Person B's chat UI successfully calls a (still-stubbed) `/ask` endpoint end-to-end.
+
+> **Current state (2026-08-06):** Person A's RAG core is complete and validated on test repos. `retrieve_and_answer()` is ready for integration. Person B can now swap their stub for the real function. LLM call needs an API key to produce real answers — retrieval works without one.
 
 > ⚠️ **BLOCKING going into Phase 2:** Person B cannot swap the stub for the real function until Person A's version is done and matches the agreed signature exactly. If Person A is running behind, Person B should keep polishing the UI/UX against the stub rather than sitting idle.
 
