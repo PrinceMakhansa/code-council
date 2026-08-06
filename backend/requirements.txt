@@ -1,0 +1,4 @@
+tree-sitter-language-pack==1.14.3
+chromadb==1.5.9
+sentence-transformers==5.7.0
+requests==2.34.2

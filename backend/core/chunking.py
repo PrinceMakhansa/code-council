@@ -1,0 +1,109 @@
+import os
+from pathlib import Path
+from tree_sitter_language_pack import get_parser
+
+LANGUAGE_CONFIG = {
+    "python": {
+        "extensions": [".py"],
+        "chunk_node_types": ["function_definition", "class_definition"],
+    },
+    "javascript": {
+        "extensions": [".js", ".jsx", ".mjs"],
+        "chunk_node_types": ["function_declaration", "class_declaration", "method_definition"],
+    },
+    "typescript": {
+        "extensions": [".ts", ".tsx"],
+        "chunk_node_types": ["function_declaration", "class_declaration", "method_definition"],
+    },
+    "go": {
+        "extensions": [".go"],
+        "chunk_node_types": ["function_declaration", "method_declaration", "type_spec"],
+    },
+    "rust": {
+        "extensions": [".rs"],
+        "chunk_node_types": ["function_item", "impl_item", "trait_item"],
+    },
+    "java": {
+        "extensions": [".java"],
+        "chunk_node_types": ["method_declaration", "class_declaration", "interface_declaration"],
+    },
+}
+
+
+def detect_language(file_path: str) -> str | None:
+    ext = Path(file_path).suffix
+    for lang, config in LANGUAGE_CONFIG.items():
+        if ext in config["extensions"]:
+            return lang
+    return None
+
+
+def _extract_name(node, source_lines: list[str]) -> str:
+    for child in node.children:
+        if child.type == "identifier":
+            line = source_lines[child.start_point[0]]
+            return line[child.start_point[1]:child.end_point[1]]
+    return ""
+
+
+def chunk_file(file_path: str, source_code: str) -> list[dict]:
+    language = detect_language(file_path)
+    if language is None:
+        return fallback_chunk(file_path, source_code)
+
+    parser = get_parser(language)
+    tree = parser.parse(bytes(source_code, "utf8"))
+    chunk_node_types = LANGUAGE_CONFIG[language]["chunk_node_types"]
+
+    chunks = []
+    source_lines = source_code.splitlines()
+
+    def walk(node):
+        if node.type in chunk_node_types:
+            start_line = node.start_point[0] + 1
+            end_line = node.end_point[0] + 1
+            chunk_text = "\n".join(source_lines[start_line - 1:end_line])
+            chunks.append({
+                "text": chunk_text,
+                "file": file_path,
+                "start_line": start_line,
+                "end_line": end_line,
+                "symbol": _extract_name(node, source_lines),
+                "language": language,
+            })
+            return
+        for child in node.children:
+            walk(child)
+
+    walk(tree.root_node)
+    return chunks
+
+
+def fallback_chunk(file_path: str, source_code: str, chunk_size: int = 40) -> list[dict]:
+    lines = source_code.splitlines()
+    chunks = []
+    for i in range(0, len(lines), chunk_size):
+        block = lines[i:i + chunk_size]
+        chunks.append({
+            "text": "\n".join(block),
+            "file": file_path,
+            "start_line": i + 1,
+            "end_line": min(i + chunk_size, len(lines)),
+            "symbol": "",
+            "language": "unknown",
+        })
+    return chunks
+
+
+def chunk_repo(repo_path: str) -> list[dict]:
+    all_chunks = []
+    for root, _, files in os.walk(repo_path):
+        for fname in files:
+            fpath = os.path.join(root, fname)
+            try:
+                with open(fpath, "r", encoding="utf-8") as f:
+                    source = f.read()
+                all_chunks.extend(chunk_file(fpath, source))
+            except (UnicodeDecodeError, PermissionError, OSError):
+                continue
+    return all_chunks

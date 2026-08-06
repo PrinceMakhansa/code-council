@@ -1,0 +1,65 @@
+import os
+
+
+def generate_answer(question: str, chunks: list[dict], model: str = None) -> str:
+    provider = os.environ.get("LLM_PROVIDER", "openrouter")
+    if model is None:
+        model = os.environ.get("LLM_MODEL", "google/gemini-2.0-flash-001")
+    api_key = os.environ.get("LLM_API_KEY")
+    if not api_key:
+        raise ValueError("LLM_API_KEY not set in environment")
+
+    context = "\n\n".join(
+        f"[{c.get('file', '?')}:{c.get('start_line', '?')}-{c.get('end_line', '?')}]\n{c['text']}"
+        for c in chunks
+    )
+    prompt = f"""Based on the following code, answer the question. Cite sources using [file:line] format.
+
+Question: {question}
+
+Code context:
+{context}
+
+Answer:"""
+
+    if provider == "openrouter":
+        return _call_openrouter(prompt, model, api_key)
+    elif provider == "openai":
+        return _call_openai(prompt, model, api_key)
+    elif provider == "ollama":
+        return _call_ollama(prompt, model)
+    else:
+        raise ValueError(f"Unknown LLM_PROVIDER: {provider}")
+
+
+def _call_openrouter(prompt: str, model: str, api_key: str) -> str:
+    import requests
+    resp = requests.post(
+        "https://openrouter.ai/api/v1/chat/completions",
+        headers={"Authorization": f"Bearer {api_key}"},
+        json={"model": model, "messages": [{"role": "user", "content": prompt}]},
+        timeout=60,
+    )
+    resp.raise_for_status()
+    return resp.json()["choices"][0]["message"]["content"]
+
+
+def _call_openai(prompt: str, model: str, api_key: str) -> str:
+    from openai import OpenAI
+    client = OpenAI(api_key=api_key)
+    resp = client.chat.completions.create(
+        model=model,
+        messages=[{"role": "user", "content": prompt}],
+    )
+    return resp.choices[0].message.content
+
+
+def _call_ollama(prompt: str, model: str) -> str:
+    import requests
+    resp = requests.post(
+        "http://localhost:11434/api/generate",
+        json={"model": model, "prompt": prompt, "stream": False},
+        timeout=120,
+    )
+    resp.raise_for_status()
+    return resp.json()["response"]
