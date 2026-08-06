@@ -50,6 +50,9 @@ Thumbs.db
 # Project data
 chroma_data/
 
+# Local docs (not for GitHub)
+docs/explained/
+
 # Testing
 .pytest_cache/
 .coverage
