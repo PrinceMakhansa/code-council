@@ -61,8 +61,9 @@ Almost everything in this plan runs in parallel — the exceptions below are mar
 - [ ] Help debug integration issues as Person B wires things in
 
 ### Person B
-- [ ] Replace the stub in `/ask` with the real `retrieve_and_answer()`
-- [ ] Add a `/ingest` endpoint that accepts a repo (upload or path/URL) and calls Person A's ingestion function — ⚠️ **BLOCKING:** the real wiring needs Person A's ingestion function to exist first; build the endpoint against a stub in the meantime if A isn't ready yet
+- [x] Replace the stub in `/ask` with the real `retrieve_and_answer()`
+- [x] Add a `/ingest` endpoint that accepts a repo path and calls Person A's ingestion function
+- [x] Add a `/health` endpoint for health checks
 - [ ] Update the frontend: add a way to connect/upload a repo before chatting
 - [ ] Render citations properly in the UI (clickable, shows file + line range)
 - [ ] Basic loading/error states in the UI (don't skip this — a demo that hangs with no feedback looks broken)
