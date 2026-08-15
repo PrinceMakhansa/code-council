@@ -49,6 +49,7 @@ Thumbs.db
 
 # Project data
 chroma_data/
+.repos_cache/
 
 # Local docs (not for GitHub)
 docs/explained/
@@ -59,3 +60,6 @@ docs/explained/
 htmlcov/
 .tox/
 .cache
+
+# Scratch / debug scripts
+backend/test_*.py

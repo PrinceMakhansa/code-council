@@ -5,9 +5,7 @@ def generate_answer(question: str, chunks: list[dict], model: str = None) -> str
     provider = os.environ.get("LLM_PROVIDER", "openrouter")
     if model is None:
         model = os.environ.get("LLM_MODEL", "google/gemini-2.0-flash-001")
-    api_key = os.environ.get("LLM_API_KEY")
-    if not api_key:
-        raise ValueError("LLM_API_KEY not set in environment")
+    api_key = os.environ.get("LLM_API_KEY") or os.environ.get("GEMINI_API_KEY")
 
     context = "\n\n".join(
         f"[{c.get('file', '?')}:{c.get('start_line', '?')}-{c.get('end_line', '?')}]\n{c['text']}"
@@ -22,7 +20,11 @@ Code context:
 
 Answer:"""
 
-    if provider == "openrouter":
+    if not api_key and provider != "ollama":
+        # Fallback informative mock answer when no API key is supplied yet
+        return f"Found {len(chunks)} relevant code chunks in repository context. Set LLM_API_KEY or GEMINI_API_KEY in your .env file to enable live LLM generation."
+
+    if provider in ("openrouter", "gemini"):
         return _call_openrouter(prompt, model, api_key)
     elif provider == "openai":
         return _call_openai(prompt, model, api_key)

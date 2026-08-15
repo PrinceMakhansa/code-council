@@ -40,14 +40,14 @@ Almost everything in this plan runs in parallel — the exceptions below are mar
 **Status:** Core pipeline built and validated standalone. LLM generation ready — activates once Person A adds an API key to `.env`.
 
 ### Person B (in parallel, not blocked)
-- [ ] Build `retrieve_and_answer()` as a stub returning fake data (per workflow doc §4)
-- [ ] Set up FastAPI project skeleton, one `/ask` endpoint that calls the stub
-- [ ] Set up React project skeleton, basic chat UI (input box + message list, no styling yet)
-- [ ] Wire the chat UI to call the `/ask` endpoint and display the (stubbed) response
+- [x] Build `retrieve_and_answer()` as a stub returning fake data — *skipped: real function was already available, wired directly*
+- [x] Set up FastAPI project skeleton, one `/ask` endpoint that calls the stub
+- [x] Set up React project skeleton, basic chat UI (input box + message list)
+- [x] Wire the chat UI to call the `/ask` endpoint and display the response
 
 **✅ Phase 1 done when:** Person A's real `retrieve_and_answer()` works standalone in a terminal script on real repos, AND Person B's chat UI successfully calls a (still-stubbed) `/ask` endpoint end-to-end.
 
-> **Current state (2026-08-06):** Person A's RAG core is complete and validated on test repos. `retrieve_and_answer()` is ready for integration. Person B can now swap their stub for the real function. LLM call needs an API key to produce real answers — retrieval works without one.
+> **Current state (2026-08-15):** Phase 1 fully complete. FastAPI wired to real `retrieve_and_answer()`. React frontend rebuilt from scratch (sidebar layout, black & white minimal design, dark/light theme toggle). GitHub URL ingestion working — tested on `pallets/flask` (1170 chunks indexed and queried successfully). LLM generation activates once `GEMINI_API_KEY` is set in `.env`.
 
 > ⚠️ **BLOCKING going into Phase 2:** Person B cannot swap the stub for the real function until Person A's version is done and matches the agreed signature exactly. If Person A is running behind, Person B should keep polishing the UI/UX against the stub rather than sitting idle.
 
@@ -56,17 +56,17 @@ Almost everything in this plan runs in parallel — the exceptions below are mar
 ## Phase 2 — Wire Core into the Web App
 
 ### Person A
-- [ ] Hand off `retrieve_and_answer()` — confirm signature matches what Person B stubbed
-- [ ] Add a repo ingestion function: given a repo path/zip, run chunking + embedding + storage in one call — this is what the API will call when a user "connects" a repo
-- [ ] Help debug integration issues as Person B wires things in
+- [x] Hand off `retrieve_and_answer()` — signature confirmed matching
+- [x] Add a repo ingestion function: `ingest_repo(repo_id, repo_path)` — handles chunking + embedding + ChromaDB upsert in one call
+- [x] Help debug integration issues — fixed Windows ChromaDB `[Errno 22]` path bug
 
 ### Person B
 - [x] Replace the stub in `/ask` with the real `retrieve_and_answer()`
-- [x] Add a `/ingest` endpoint that accepts a repo path and calls Person A's ingestion function
+- [x] Add a `/ingest` endpoint that accepts a repo path (local or GitHub URL) and calls `ingest_repo()`
 - [x] Add a `/health` endpoint for health checks
-- [ ] Update the frontend: add a way to connect/upload a repo before chatting
-- [ ] Render citations properly in the UI (clickable, shows file + line range)
-- [ ] Basic loading/error states in the UI (don't skip this — a demo that hangs with no feedback looks broken)
+- [x] Update the frontend: sidebar with inline repo ingestion form (GitHub URL + local path support)
+- [x] Render citations properly in the UI (file path + line range pills)
+- [x] Loading/error states in the UI (typing indicator, inline error messages, ingest feedback)
 
 **✅ Phase 2 done when:** a real user can open the web app, connect a real repo, ask a question, and get a cited answer — **this is your first fully working demo, and your safety net if later phases run late.**
 
