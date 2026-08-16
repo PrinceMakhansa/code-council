@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from core.retrieval import retrieve_and_answer, ingest_repo
+from agents import run_agent_review
 
 log = logging.getLogger(__name__)
 app = FastAPI(title="CodeCouncil API")
@@ -27,13 +28,18 @@ class IngestRequest(BaseModel):
     repo_id: str | None = None
 
 
+class ReviewRequest(BaseModel):
+    change_description: str
+    repo_id: str
+
+
 @app.get("/health")
-def health():
+async def health():
     return {"status": "ok"}
 
 
 @app.post("/ask")
-def ask(req: AskRequest):
+async def ask(req: AskRequest):
     try:
         return retrieve_and_answer(req.question, req.repo_id)
     except Exception as e:
@@ -42,7 +48,7 @@ def ask(req: AskRequest):
 
 
 @app.post("/ingest")
-def ingest(req: IngestRequest):
+async def ingest(req: IngestRequest):
     try:
         repo_id = req.repo_id
         if not repo_id:
@@ -52,4 +58,13 @@ def ingest(req: IngestRequest):
         return {"status": "ok", "repo_id": repo_id, "chunks": chunks}
     except Exception as e:
         log.exception("Error in /ingest")
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@app.post("/review")
+async def review(req: ReviewRequest):
+    try:
+        return run_agent_review(req.change_description, req.repo_id)
+    except Exception as e:
+        log.exception("Error in /review")
         raise HTTPException(status_code=400, detail=str(e))
