@@ -1,4 +1,6 @@
 import os
+import ast
+import re
 from pathlib import Path
 from tree_sitter_language_pack import get_parser
 
@@ -39,11 +41,42 @@ def detect_language(file_path: str) -> str | None:
 
 
 def _extract_name(node, source_lines: list[str]) -> str:
+    identifier_types = {"identifier", "property_identifier", "type_identifier"}
     for child in node.children:
-        if child.type == "identifier":
+        if child.type in identifier_types:
             line = source_lines[child.start_point[0]]
             return line[child.start_point[1]:child.end_point[1]]
     return ""
+
+
+def _python_import_index(source_code: str) -> dict[str, str]:
+    """Build alias->module mapping for simple Python import resolution."""
+    try:
+        tree = ast.parse(source_code)
+    except SyntaxError:
+        return {}
+
+    index: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                key = alias.asname or alias.name.split(".")[0]
+                index[key] = alias.name
+        elif isinstance(node, ast.ImportFrom) and node.module:
+            for alias in node.names:
+                if alias.name == "*":
+                    continue
+                key = alias.asname or alias.name
+                index[key] = f"{node.module}.{alias.name}"
+    return index
+
+
+def _resolve_used_imports(chunk_text: str, import_index: dict[str, str]) -> str:
+    if not import_index:
+        return ""
+    identifiers = set(re.findall(r"\b[A-Za-z_][A-Za-z0-9_]*\b", chunk_text))
+    used = sorted({import_index[name] for name in identifiers if name in import_index})
+    return ", ".join(used)
 
 
 def chunk_file(file_path: str, source_code: str) -> list[dict]:
@@ -57,21 +90,27 @@ def chunk_file(file_path: str, source_code: str) -> list[dict]:
 
     chunks = []
     source_lines = source_code.splitlines()
+    import_index = _python_import_index(source_code) if language == "python" else {}
 
     def walk(node):
         if node.type in chunk_node_types:
             start_line = node.start_point[0] + 1
             end_line = node.end_point[0] + 1
             chunk_text = "\n".join(source_lines[start_line - 1:end_line])
+            imports_used = _resolve_used_imports(chunk_text, import_index)
             chunks.append({
-                "text": chunk_text,
+                "text": (
+                    f"Resolved imports: {imports_used}\n{chunk_text}"
+                    if imports_used
+                    else chunk_text
+                ),
                 "file": file_path,
                 "start_line": start_line,
                 "end_line": end_line,
                 "symbol": _extract_name(node, source_lines),
                 "language": language,
+                "imports": imports_used,
             })
-            return
         for child in node.children:
             walk(child)
 

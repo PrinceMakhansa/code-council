@@ -1,6 +1,4 @@
 import json
-import os
-from typing import Any
 
 from core.retrieval import retrieve
 from core.generation import generate_answer
@@ -19,12 +17,35 @@ def format_context(chunks: list[dict]) -> str:
 
 def parse_agent_response(response: str) -> dict:
     """Parse the agent's JSON response, with fallback for malformed output."""
+
+    def normalize_status(value: str) -> str:
+        status = (value or "").strip().lower()
+        if status in {"flagged", "reject", "rejected", "blocked", "fail", "failed"}:
+            return "flagged"
+        if status in {"approved", "approve", "ok", "safe", "pass", "passed"}:
+            return "approved"
+        if status in {"concerned", "warning", "warn", "needs_changes", "needs changes"}:
+            return "concerned"
+        return "concerned"
+
+    def normalize_risk(value: str) -> str:
+        risk = (value or "").strip().lower()
+        if risk in {"none", "no", "minimal"}:
+            return "none"
+        if risk in {"low", "minor"}:
+            return "low"
+        if risk in {"high", "critical", "severe"}:
+            return "high"
+        if risk in {"medium", "moderate"}:
+            return "medium"
+        return "medium"
+
     try:
         parsed = json.loads(response)
         return {
-            "status": parsed.get("status", "concerned"),
+            "status": normalize_status(parsed.get("status", "concerned")),
             "opinion": parsed.get("opinion", "No opinion provided."),
-            "risk_level": parsed.get("risk_level", "medium"),
+            "risk_level": normalize_risk(parsed.get("risk_level", "medium")),
         }
     except json.JSONDecodeError:
         return {

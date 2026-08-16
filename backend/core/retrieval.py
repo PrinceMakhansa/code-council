@@ -1,4 +1,8 @@
 import os
+import shutil
+import subprocess
+from urllib.parse import urlparse
+
 import chromadb
 from core.chunking import chunk_repo
 from core.embeddings import encode, get_model
@@ -15,9 +19,74 @@ def get_client():
     return chromadb.PersistentClient(path=os.environ.get("CHROMA_DB_PATH", default_path))
 
 
+def _allowed_git_hosts() -> set[str]:
+    hosts = os.environ.get(
+        "CODECOUNCIL_ALLOWED_GIT_HOSTS",
+        "github.com,gitlab.com,bitbucket.org",
+    )
+    return {h.strip().lower() for h in hosts.split(",") if h.strip()}
+
+
+def _extract_remote_host(repo_path: str) -> str | None:
+    if repo_path.startswith("git@"):
+        # Example: git@github.com:owner/repo.git
+        try:
+            return repo_path.split("@", 1)[1].split(":", 1)[0].lower()
+        except IndexError:
+            return None
+
+    parsed = urlparse(repo_path)
+    if parsed.scheme in ("http", "https"):
+        return (parsed.hostname or "").lower() or None
+    return None
+
+
+def _assert_allowed_remote(repo_path: str) -> None:
+    host = _extract_remote_host(repo_path)
+    if host is None:
+        raise ValueError("Invalid remote repository URL.")
+
+    allowed = _allowed_git_hosts()
+    if host not in allowed:
+        raise ValueError(
+            f"Remote host '{host}' is not allowed. Allowed hosts: {', '.join(sorted(allowed))}."
+        )
+
+
+def _origin_url(target_dir: str) -> str | None:
+    result = subprocess.run(
+        ["git", "-C", target_dir, "remote", "get-url", "origin"],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        return None
+    return result.stdout.strip()
+
+
+def _normalize_repo_url(url: str) -> str:
+    return url.rstrip("/").removesuffix(".git")
+
+
+def _refresh_cached_repo(target_dir: str) -> bool:
+    fetch = subprocess.run(
+        ["git", "-C", target_dir, "fetch", "--depth", "1", "origin"],
+        capture_output=True,
+        text=True,
+    )
+    if fetch.returncode != 0:
+        return False
+
+    reset = subprocess.run(
+        ["git", "-C", target_dir, "reset", "--hard", "FETCH_HEAD"],
+        capture_output=True,
+        text=True,
+    )
+    return reset.returncode == 0
+
+
 def resolve_repo_path(repo_id: str, repo_path: str) -> str:
     """If repo_path is a GitHub URL or git link, clone it to a cache folder."""
-    import subprocess
     repo_path = repo_path.strip()
     is_remote = (
         repo_path.startswith("http://")
@@ -32,14 +101,28 @@ def resolve_repo_path(repo_id: str, repo_path: str) -> str:
     if not url.endswith(".git"):
         url = url + ".git"
 
+    _assert_allowed_remote(url)
+
     # Use path relative to this file so it works regardless of uvicorn's cwd
     base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     cache_dir = os.path.join(base_dir, ".repos_cache")
     safe_id = repo_id.replace("/", "_").replace("\\", "_")
     target_dir = os.path.join(cache_dir, safe_id)
 
+    cache_policy = os.environ.get("CODECOUNCIL_REPO_CACHE_POLICY", "refresh").lower()
+    if cache_policy not in {"refresh", "reuse"}:
+        cache_policy = "refresh"
+
     if os.path.isdir(target_dir):
-        return target_dir
+        existing_origin = _origin_url(target_dir)
+        if existing_origin and _normalize_repo_url(existing_origin) != _normalize_repo_url(url):
+            shutil.rmtree(target_dir)
+        elif cache_policy == "reuse":
+            return target_dir
+        elif _refresh_cached_repo(target_dir):
+            return target_dir
+        else:
+            shutil.rmtree(target_dir)
 
     os.makedirs(cache_dir, exist_ok=True)
     result = subprocess.run(
