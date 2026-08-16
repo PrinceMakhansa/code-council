@@ -15,7 +15,7 @@ def format_context(chunks: list[dict]) -> str:
     )
 
 
-def parse_agent_response(response: str) -> dict:
+def parse_agent_response(response: str | None) -> dict:
     """Parse the agent's JSON response, with fallback for malformed output."""
 
     def normalize_status(value: str) -> str:
@@ -40,6 +40,16 @@ def parse_agent_response(response: str) -> dict:
             return "medium"
         return "medium"
 
+    if response is None:
+        return {
+            "status": "concerned",
+            "opinion": "Agent returned empty response.",
+            "risk_level": "medium",
+        }
+
+    if not isinstance(response, str):
+        response = str(response)
+
     try:
         parsed = json.loads(response)
         return {
@@ -47,7 +57,7 @@ def parse_agent_response(response: str) -> dict:
             "opinion": parsed.get("opinion", "No opinion provided."),
             "risk_level": normalize_risk(parsed.get("risk_level", "medium")),
         }
-    except json.JSONDecodeError:
+    except (json.JSONDecodeError, TypeError):
         return {
             "status": "concerned",
             "opinion": response.strip()[:500] if response.strip() else "Agent returned invalid response.",

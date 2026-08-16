@@ -69,3 +69,12 @@ def test_parse_agent_response_handles_invalid_json(monkeypatch):
     assert parsed["status"] == "concerned"
     assert parsed["risk_level"] == "medium"
     assert parsed["opinion"]
+
+
+def test_parse_agent_response_handles_none(monkeypatch):
+    module = _load_agents_module(monkeypatch)
+    parsed = module.parse_agent_response(None)
+
+    assert parsed["status"] == "concerned"
+    assert parsed["risk_level"] == "medium"
+    assert parsed["opinion"] == "Agent returned empty response."

@@ -31,6 +31,20 @@ LANGUAGE_CONFIG = {
     },
 }
 
+IGNORED_DIRS = {
+    ".git",
+    ".hg",
+    ".svn",
+    "node_modules",
+    ".venv",
+    "venv",
+    "__pycache__",
+    ".mypy_cache",
+    ".pytest_cache",
+}
+
+DOC_EXTENSIONS = {".md", ".rst"}
+
 
 def detect_language(file_path: str) -> str | None:
     ext = Path(file_path).suffix
@@ -134,11 +148,23 @@ def fallback_chunk(file_path: str, source_code: str, chunk_size: int = 40) -> li
     return chunks
 
 
+def should_index_file(file_path: str) -> bool:
+    ext = Path(file_path).suffix.lower()
+    if detect_language(file_path) is not None:
+        return True
+    return ext in DOC_EXTENSIONS
+
+
 def chunk_repo(repo_path: str) -> list[dict]:
     all_chunks = []
-    for root, _, files in os.walk(repo_path):
+    for root, dirs, files in os.walk(repo_path):
+        dirs[:] = [d for d in dirs if d not in IGNORED_DIRS and not d.startswith(".")]
         for fname in files:
+            if fname.startswith("."):
+                continue
             fpath = os.path.join(root, fname)
+            if not should_index_file(fpath):
+                continue
             try:
                 with open(fpath, "r", encoding="utf-8") as f:
                     source = f.read()

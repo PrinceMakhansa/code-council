@@ -1,10 +1,18 @@
 import logging
+from pathlib import Path
+
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from dotenv import load_dotenv
 
 from core.retrieval import retrieve_and_answer, ingest_repo
 from agents import run_agent_review
+
+# Load environment variables from repo root and backend local .env, if present.
+repo_root = Path(__file__).resolve().parents[2]
+load_dotenv(repo_root / ".env", override=False)
+load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
 
 log = logging.getLogger(__name__)
 app = FastAPI(title="CodeCouncil API")

@@ -157,6 +157,9 @@ def ingest_repo(repo_id: str, repo_path: str) -> int:
         return 0
     vectors = encode(chunks)
     client = get_client()
+    existing = {c.name for c in client.list_collections()}
+    if repo_id in existing:
+        client.delete_collection(repo_id)
     collection = client.get_or_create_collection(repo_id)
     ids = [_make_chunk_id(c["file"], c["start_line"], local_path) for c in chunks]
     clean_meta = [{k: v for k, v in c.items() if k != "text"} for c in chunks]
