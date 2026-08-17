@@ -1,16 +1,8 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef } from 'react';
 import { FileCode, PaperPlaneTilt } from '@phosphor-icons/react';
 import { askQuestion } from '../services/api';
 import { gsap, useGSAP } from '../lib/gsapSetup';
-import { useSpotlight } from '../hooks/useSpotlight';
 import MagneticButton from './MagneticButton';
-
-const STARTERS = [
-  'How does AST chunking work in this repo?',
-  'What are the main API endpoints?',
-  'How is ChromaDB used for retrieval?',
-  'Summarise the architecture of this codebase.',
-];
 
 export default function ChatView({ activeRepo }) {
   const [messages, setMessages] = useState([]);
@@ -18,11 +10,9 @@ export default function ChatView({ activeRepo }) {
   const [loading, setLoading] = useState(false);
   const areaRef = useRef(null);
   const emptyRef = useRef(null);
-  const promptRef = useRef(null);
+  const inputRef = useRef(null);
 
-  useSpotlight(promptRef, [activeRepo, messages.length]);
-
-  useEffect(() => {
+  useGSAP(() => {
     const scroller = areaRef.current;
     if (!scroller) return;
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -31,16 +21,15 @@ export default function ChatView({ activeRepo }) {
       scrollTo: { y: 'max' },
       ease: 'power2.out',
     });
-  }, [messages, loading]);
+  }, { scope: areaRef, dependencies: [messages.length, loading] });
 
   useGSAP(() => {
     if (messages.length > 0) return;
     const mm = gsap.matchMedia();
     mm.add('(prefers-reduced-motion: no-preference)', () => {
       const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
-      tl.from('.empty-copy', { y: 14, autoAlpha: 0, duration: 0.48 })
-        .from('.empty-visual', { y: 18, autoAlpha: 0, duration: 0.55 }, '<0.1')
-        .from('.prompt-card', { y: 12, autoAlpha: 0, duration: 0.38, stagger: 0.06 }, '-=0.22');
+      tl.from('.empty-title', { y: 16, autoAlpha: 0, duration: 0.5 })
+        .from('.empty-sub', { y: 10, autoAlpha: 0, duration: 0.38 }, '-=0.28');
     });
     return () => mm.revert();
   }, { scope: emptyRef, dependencies: [messages.length, activeRepo] });
@@ -61,6 +50,7 @@ export default function ChatView({ activeRepo }) {
     const q = (text || input).trim();
     if (!q || loading) return;
     setInput('');
+    if (inputRef.current) inputRef.current.style.height = '';
     setMessages((p) => [...p, { role: 'user', content: q }]);
     setLoading(true);
     try {
@@ -82,40 +72,19 @@ export default function ChatView({ activeRepo }) {
 
   return (
     <div className="view-pane">
-      <div className="chat-area" ref={areaRef} aria-live="polite">
+      <div className="chat-area" ref={areaRef} aria-live="polite" aria-busy={loading}>
         {messages.length === 0 ? (
           <div className="empty-state" ref={emptyRef}>
             <div className="empty-copy">
               <h1 className="empty-title">
-                {activeRepo ? `Ask about ${activeRepo}` : 'No repository connected'}
+                {activeRepo || 'No repository'}
               </h1>
               <p className="empty-sub">
                 {activeRepo
-                  ? 'Answers come from indexed files, cited by path and line.'
-                  : 'Add a repository in the sidebar to start.'}
+                  ? 'Ask from the index. Answers cite the file and line they came from.'
+                  : 'Index a codebase in the sidebar, then ask from the files.'}
               </p>
-              {activeRepo && (
-                <div className="prompt-grid" ref={promptRef}>
-                  {STARTERS.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      className="prompt-card"
-                      data-spotlight
-                      onClick={() => send(s)}
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
-              )}
             </div>
-            <figure className="empty-visual">
-              <img
-                src="/empty-ask.png"
-                alt="Overhead view of a meeting table with three notebooks and a closed laptop"
-              />
-            </figure>
           </div>
         ) : (
           messages.map((msg, i) => (
@@ -167,11 +136,17 @@ export default function ChatView({ activeRepo }) {
             <label className="sr-only" htmlFor="chat-input">Question</label>
             <textarea
               id="chat-input"
+              ref={inputRef}
               className="chat-input"
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={(e) => {
+                setInput(e.target.value);
+                const el = e.target;
+                el.style.height = 'auto';
+                el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+              }}
               onKeyDown={onKey}
-              placeholder={activeRepo ? `Ask about ${activeRepo}` : 'Connect a repository first'}
+              placeholder={activeRepo ? `Ask ${activeRepo}` : 'Index a repository first'}
               rows={1}
               disabled={loading || !activeRepo}
             />

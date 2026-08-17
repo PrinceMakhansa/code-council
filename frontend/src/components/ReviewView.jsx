@@ -55,7 +55,7 @@ export default function ReviewView({ activeRepo }) {
     if (result || loading) return;
     const mm = gsap.matchMedia();
     mm.add('(prefers-reduced-motion: no-preference)', () => {
-      gsap.from('.review-visual, .role-row', {
+      gsap.from('.role-row', {
         y: 14,
         autoAlpha: 0,
         duration: 0.45,
@@ -127,7 +127,7 @@ export default function ReviewView({ activeRepo }) {
   const verdictApproved = result?.verdict === 'APPROVED';
 
   return (
-    <div className="review-area" ref={areaRef}>
+    <div className="review-area" ref={areaRef} aria-busy={loading}>
       <p className="review-sub">
         Describe a change. Three agents review it against{' '}
         <strong>{activeRepo || 'no repo connected'}</strong>.
@@ -175,25 +175,17 @@ export default function ReviewView({ activeRepo }) {
 
       {!loading && !result && (
         <div className="review-empty" ref={emptyRef}>
-          <figure className="review-visual">
-            <img
-              src="/empty-review.png"
-              alt="Three empty chairs at a zinc table in a quiet room"
-            />
-          </figure>
-          <div className="role-strip">
-            {Object.entries(ROLE_META).map(([name, { Icon, copy }]) => (
-              <div key={name} className="role-row">
-                <div className="role-icon" aria-hidden="true">
-                  <Icon size={15} weight="regular" />
-                </div>
-                <div>
-                  <div className="role-name">{name}</div>
-                  <p className="role-copy">{copy}</p>
-                </div>
+          {Object.entries(ROLE_META).map(([name, { Icon, copy }]) => (
+            <div key={name} className="role-row">
+              <div className="role-icon" aria-hidden="true">
+                <Icon size={15} weight="regular" />
               </div>
-            ))}
-          </div>
+              <div>
+                <div className="role-name">{name}</div>
+                <p className="role-copy">{copy}</p>
+              </div>
+            </div>
+          ))}
         </div>
       )}
 

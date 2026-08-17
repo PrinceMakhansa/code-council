@@ -1,5 +1,6 @@
 import os
 import shutil
+import stat
 import subprocess
 from urllib.parse import urlparse
 
@@ -14,9 +15,32 @@ def _backend_dir() -> str:
     return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+def _repo_root() -> str:
+    """Absolute path to the repository root (parent of backend/)."""
+    return os.path.dirname(_backend_dir())
+
+
 def get_client():
-    default_path = os.path.join(_backend_dir(), "chroma_data")
-    return chromadb.PersistentClient(path=os.environ.get("CHROMA_DB_PATH", default_path))
+    env_path = os.environ.get("CHROMA_DB_PATH")
+    if env_path:
+        path = env_path if os.path.isabs(env_path) else os.path.join(_backend_dir(), env_path)
+    else:
+        path = os.path.join(_backend_dir(), "chroma_data")
+    path = os.path.abspath(path)
+    os.makedirs(path, exist_ok=True)
+    return chromadb.PersistentClient(path=path)
+
+
+def _rmtree(path: str) -> None:
+    """Remove a directory tree, clearing read-only git files on Windows."""
+    def _onexc(func, p, exc):
+        try:
+            os.chmod(p, stat.S_IWRITE)
+            func(p)
+        except OSError as retry_exc:
+            raise retry_exc from exc
+
+    shutil.rmtree(path, onexc=_onexc)
 
 
 def _allowed_git_hosts() -> set[str]:
