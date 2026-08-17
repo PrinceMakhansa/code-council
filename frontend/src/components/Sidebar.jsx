@@ -1,13 +1,22 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
+import {
+  Plus,
+  X,
+  GithubLogo,
+  FolderSimple,
+  Sun,
+  Moon,
+} from '@phosphor-icons/react';
 import { ingestRepository } from '../services/api';
+import MagneticButton from './MagneticButton';
 
-export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy, theme, onToggleTheme }) {
+export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy, theme, onSetTheme }) {
   const [adding, setAdding] = useState(false);
   const [sourceType, setSourceType] = useState('github');
   const [inputPath, setInputPath] = useState('');
   const [repoId, setRepoId] = useState('');
   const [loading, setLoading] = useState(false);
-  const [feedback, setFeedback] = useState(null); // { type: 'ok' | 'err', msg }
+  const [feedback, setFeedback] = useState(null);
 
   const handleIngest = async (e) => {
     e.preventDefault();
@@ -34,148 +43,156 @@ export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy, th
     }
   };
 
+  const closeForm = () => {
+    setAdding(false);
+    setFeedback(null);
+    setInputPath('');
+    setRepoId('');
+  };
+
   return (
     <aside className="sidebar">
-      {/* Brand */}
       <div className="sidebar-brand">
-        <div className="sidebar-mark">CC</div>
-        <span className="sidebar-logo-text">CodeCouncil</span>
+        <div className="sidebar-mark" aria-hidden="true">CC</div>
+        <div>
+          <span className="sidebar-logo-text">CodeCouncil</span>
+          <span className="sidebar-logo-sub">Ask and review code</span>
+        </div>
       </div>
 
-      {/* Repo list */}
       <div className="sidebar-repos">
-        <div className="sidebar-section-label" style={{ padding: '0 4px', marginBottom: 8 }}>
-          REPOSITORIES
-        </div>
+        <div className="sidebar-section-label">Repositories</div>
 
         {repos.map((r) => (
           <button
             key={r}
-            className={`repo-item ${r === activeRepo ? 'active' : ''}`}
+            type="button"
+            className={`repo-item${r === activeRepo ? ' active' : ''}`}
             onClick={() => onSelectRepo(r)}
-            style={{ width: '100%' }}
+            aria-current={r === activeRepo ? 'true' : undefined}
           >
-            <span className={`repo-dot ${r === activeRepo ? 'active' : ''}`} />
-            <span style={{
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-              fontFamily: 'var(--font-mono)',
-              fontSize: 12,
-            }}>
-              {r}
-            </span>
+            <FolderSimple className="repo-icon" size={15} weight="regular" />
+            <span className="repo-item-name">{r}</span>
           </button>
         ))}
 
-        {/* Add repo toggle */}
         {!adding && (
-          <button className="add-repo-btn" onClick={() => setAdding(true)}>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-              <line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" />
-            </svg>
-            <span style={{ fontSize: 12 }}>Add repository</span>
+          <button type="button" className="add-repo-btn" onClick={() => setAdding(true)}>
+            <Plus size={14} weight="regular" />
+            Add repository
           </button>
         )}
 
-        {/* Inline ingest form */}
         {adding && (
           <form className="add-repo-form" onSubmit={handleIngest}>
-            {/* Source tabs */}
-            <div className="add-repo-tabs">
-              <button
-                type="button"
-                className={`add-repo-tab ${sourceType === 'github' ? 'active' : ''}`}
-                onClick={() => setSourceType('github')}
-              >
-                GitHub URL
-              </button>
-              <button
-                type="button"
-                className={`add-repo-tab ${sourceType === 'local' ? 'active' : ''}`}
-                onClick={() => setSourceType('local')}
-              >
-                Local Path
-              </button>
-            </div>
-
-            <input
-              type="text"
-              value={inputPath}
-              onChange={(e) => setInputPath(e.target.value)}
-              placeholder={sourceType === 'github'
-                ? 'https://github.com/owner/repo'
-                : 'D:/projects/my-repo'}
-              disabled={loading}
-              autoFocus
-            />
-            <input
-              type="text"
-              value={repoId}
-              onChange={(e) => setRepoId(e.target.value)}
-              placeholder="ID (optional)"
-              disabled={loading}
-            />
-
-            {feedback && (
-              <div className="inline-msg" style={{
-                color: feedback.type === 'err' ? 'var(--text)' : 'var(--text-2)',
-                borderStyle: feedback.type === 'err' ? 'solid' : 'dashed',
-              }}>
-                {feedback.msg}
+            <div className="add-repo-form-inner">
+              <div className="add-repo-tabs" role="tablist">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={sourceType === 'github'}
+                  className={`add-repo-tab${sourceType === 'github' ? ' active' : ''}`}
+                  onClick={() => setSourceType('github')}
+                >
+                  GitHub URL
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={sourceType === 'local'}
+                  className={`add-repo-tab${sourceType === 'local' ? ' active' : ''}`}
+                  onClick={() => setSourceType('local')}
+                >
+                  Local path
+                </button>
               </div>
-            )}
 
-            <div style={{ display: 'flex', gap: 6 }}>
-              <button
-                type="submit"
-                className="btn-primary"
-                disabled={loading || !inputPath.trim()}
-                style={{ flex: 1, textAlign: 'center' }}
-              >
-                {loading ? (sourceType === 'github' ? 'Cloning…' : 'Indexing…') : 'Index'}
-              </button>
-              <button
-                type="button"
-                className="btn-ghost"
-                onClick={() => { setAdding(false); setFeedback(null); setInputPath(''); setRepoId(''); }}
-                disabled={loading}
-              >
-                ✕
-              </button>
+              <div className="field">
+                <label htmlFor="repo-path">
+                  {sourceType === 'github' ? 'Repository URL' : 'Folder path'}
+                </label>
+                <input
+                  id="repo-path"
+                  type="text"
+                  value={inputPath}
+                  onChange={(e) => setInputPath(e.target.value)}
+                  placeholder={sourceType === 'github'
+                    ? 'https://github.com/owner/repo'
+                    : 'D:/projects/my-repo'}
+                  disabled={loading}
+                  autoFocus
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="repo-id">Identifier</label>
+                <input
+                  id="repo-id"
+                  type="text"
+                  value={repoId}
+                  onChange={(e) => setRepoId(e.target.value)}
+                  placeholder="Optional, derived from the path"
+                  disabled={loading}
+                />
+              </div>
+
+              {feedback && (
+                <div className={`inline-msg ${feedback.type}`} role="status">
+                  {feedback.msg}
+                </div>
+              )}
+
+              <div className="form-actions">
+                <MagneticButton
+                  type="submit"
+                  className="btn-primary btn-fill"
+                  disabled={loading || !inputPath.trim()}
+                >
+                  {loading ? (sourceType === 'github' ? 'Cloning' : 'Indexing') : 'Index'}
+                  <span className="btn-icon">
+                    {sourceType === 'github'
+                      ? <GithubLogo size={13} weight="regular" />
+                      : <FolderSimple size={13} weight="regular" />}
+                  </span>
+                </MagneticButton>
+                <button
+                  type="button"
+                  className="btn-ghost btn-icon-only"
+                  onClick={closeForm}
+                  disabled={loading}
+                  aria-label="Cancel"
+                >
+                  <X size={14} weight="regular" />
+                </button>
+              </div>
             </div>
           </form>
         )}
       </div>
 
-      {/* Footer */}
       <div className="sidebar-footer">
-        <div className="sidebar-footer-row">
-          <div className="status-pill">
-            <span className={`status-dot ${isHealthy ? 'on' : 'off'}`} />
-            <span>{isHealthy ? 'API online' : 'API offline'}</span>
-          </div>
+        <div className="status-pill">
+          <span className={`status-dot${isHealthy ? ' on' : ''}`} aria-hidden="true" />
+          <span>{isHealthy ? 'API online' : 'API offline'}</span>
+        </div>
+        <div className="theme-switch" role="group" aria-label="Color theme">
           <button
-            onClick={onToggleTheme}
-            className="theme-toggle"
-            title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-            style={{ width: 26, height: 26 }}
+            type="button"
+            className={`theme-opt${theme === 'light' ? ' active' : ''}`}
+            onClick={() => onSetTheme('light')}
+            aria-pressed={theme === 'light'}
           >
-            {theme === 'dark' ? (
-              /* Sun */
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <circle cx="12" cy="12" r="5"/>
-                <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
-                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
-                <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
-                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
-              </svg>
-            ) : (
-              /* Moon */
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-              </svg>
-            )}
+            <Sun size={13} weight="regular" />
+            Light
+          </button>
+          <button
+            type="button"
+            className={`theme-opt${theme === 'dark' ? ' active' : ''}`}
+            onClick={() => onSetTheme('dark')}
+            aria-pressed={theme === 'dark'}
+          >
+            <Moon size={13} weight="regular" />
+            Dark
           </button>
         </div>
       </div>

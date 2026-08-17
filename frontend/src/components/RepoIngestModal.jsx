@@ -1,8 +1,10 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
+import { X, GithubLogo, FolderSimple } from '@phosphor-icons/react';
 import { ingestRepository } from '../services/api';
+import MagneticButton from './MagneticButton';
 
 export default function RepoIngestModal({ isOpen, onClose, onRepoIngested }) {
-  const [sourceType, setSourceType] = useState('github'); // 'github' | 'local'
+  const [sourceType, setSourceType] = useState('github');
   const [inputPath, setInputPath] = useState('');
   const [customRepoId, setCustomRepoId] = useState('');
   const [loading, setLoading] = useState(false);
@@ -14,7 +16,7 @@ export default function RepoIngestModal({ isOpen, onClose, onRepoIngested }) {
   const handleIngest = async (e) => {
     e.preventDefault();
     if (!inputPath.trim()) {
-      setError('Please provide a valid GitHub URL or directory path.');
+      setError('Provide a GitHub URL or directory path.');
       return;
     }
 
@@ -23,7 +25,6 @@ export default function RepoIngestModal({ isOpen, onClose, onRepoIngested }) {
     setSuccessMsg('');
 
     try {
-      // Derive repoId if empty
       let derivedRepoId = customRepoId.trim();
       if (!derivedRepoId) {
         const cleaned = inputPath.trim().replace(/\/+$/, '').replace(/\.git$/, '');
@@ -32,7 +33,7 @@ export default function RepoIngestModal({ isOpen, onClose, onRepoIngested }) {
       }
 
       const res = await ingestRepository(inputPath.trim(), derivedRepoId);
-      setSuccessMsg(`Successfully ingested ${res.chunks || 0} code chunks for repository '${res.repo_id}'!`);
+      setSuccessMsg(`Indexed ${res.chunks || 0} chunks for ${res.repo_id}`);
       onRepoIngested(res.repo_id);
       setTimeout(() => {
         onClose();
@@ -45,217 +46,91 @@ export default function RepoIngestModal({ isOpen, onClose, onRepoIngested }) {
     }
   };
 
-  const setExample = (type, path, id) => {
-    setSourceType(type);
-    setInputPath(path);
-    setCustomRepoId(id);
-    setError('');
-  };
-
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      backgroundColor: 'rgba(9, 10, 15, 0.75)',
-      backdropFilter: 'blur(4px)',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 100,
-      padding: '20px',
-    }}>
-      <div style={{
-        backgroundColor: 'var(--bg-surface)',
-        border: '1px solid var(--border-medium)',
-        borderRadius: 'var(--radius-lg)',
-        width: '100%',
-        maxWidth: '520px',
-        boxShadow: 'var(--shadow-lg)',
-        overflow: 'hidden',
-      }}>
-        {/* Modal Header */}
-        <div style={{
-          padding: '20px 24px',
-          borderBottom: '1px solid var(--border-subtle)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}>
-          <div>
-            <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-primary)' }}>
-              Connect Repository
-            </h3>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginTop: '2px' }}>
-              Index code chunks into ChromaDB vector store
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            style={{
-              color: 'var(--text-muted)',
-              fontSize: '18px',
-              padding: '4px',
-              borderRadius: '4px',
-            }}
-          >
-            ✕
-          </button>
-        </div>
-
-        {/* Modal Body */}
-        <form onSubmit={handleIngest} style={{ padding: '24px' }}>
-          {/* Source Type Selector */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
-            gap: '8px',
-            marginBottom: '20px',
-            backgroundColor: 'var(--bg-primary)',
-            padding: '4px',
-            borderRadius: 'var(--radius-sm)',
-            border: '1px solid var(--border-subtle)',
-          }}>
-            <button
-              type="button"
-              onClick={() => setSourceType('github')}
-              style={{
-                padding: '8px',
-                borderRadius: '4px',
-                fontSize: '13px',
-                fontWeight: 500,
-                color: sourceType === 'github' ? 'var(--text-primary)' : 'var(--text-muted)',
-                backgroundColor: sourceType === 'github' ? 'var(--bg-elevated)' : 'transparent',
-              }}
-            >
-              GitHub URL
-            </button>
-            <button
-              type="button"
-              onClick={() => setSourceType('local')}
-              style={{
-                padding: '8px',
-                borderRadius: '4px',
-                fontSize: '13px',
-                fontWeight: 500,
-                color: sourceType === 'local' ? 'var(--text-primary)' : 'var(--text-muted)',
-                backgroundColor: sourceType === 'local' ? 'var(--bg-elevated)' : 'transparent',
-              }}
-            >
-              Local Directory Path
-            </button>
-          </div>
-
-          {/* Path Input */}
-          <div style={{ marginBottom: '16px' }}>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              {sourceType === 'github' ? 'GitHub Repository Link' : 'Local Folder Absolute Path'}
-            </label>
-            <input
-              type="text"
-              value={inputPath}
-              onChange={(e) => setInputPath(e.target.value)}
-              placeholder={sourceType === 'github' ? 'https://github.com/pallets/flask' : 'd:/projects/my-repo'}
-              style={{ width: '100%' }}
-              disabled={loading}
-            />
-          </div>
-
-          {/* Repo ID Input (Optional) */}
-          <div style={{ marginBottom: '20px' }}>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-              Repository Identifier (Optional)
-            </label>
-            <input
-              type="text"
-              value={customRepoId}
-              onChange={(e) => setCustomRepoId(e.target.value)}
-              placeholder="e.g. flask-main or test-repo"
-              style={{ width: '100%' }}
-              disabled={loading}
-            />
-          </div>
-
-          {/* Examples */}
-          <div style={{ marginBottom: '20px', fontSize: '12px', color: 'var(--text-muted)' }}>
-            <span>Quick presets: </span>
-            <button
-              type="button"
-              onClick={() => setExample('github', 'https://github.com/pallets/flask', 'flask')}
-              style={{ color: 'var(--accent-primary)', textDecoration: 'underline', marginRight: '8px', fontSize: '12px' }}
-            >
-              Flask (GitHub)
-            </button>
-            <button
-              type="button"
-              onClick={() => setExample('local', './', 'code-council')}
-              style={{ color: 'var(--accent-primary)', textDecoration: 'underline', fontSize: '12px' }}
-            >
-              Current Workspace
-            </button>
-          </div>
-
-          {/* Alerts */}
-          {error && (
-            <div style={{
-              backgroundColor: 'var(--danger-subtle)',
-              border: '1px solid rgba(239, 68, 68, 0.3)',
-              color: 'var(--danger)',
-              padding: '10px 14px',
-              borderRadius: 'var(--radius-sm)',
-              fontSize: '13px',
-              marginBottom: '16px',
-            }}>
-              {error}
+    <div className="modal-scrim" role="dialog" aria-modal="true" aria-labelledby="ingest-title">
+      <div className="modal-panel">
+        <div className="modal-panel-inner">
+          <div className="modal-head">
+            <div>
+              <h3 id="ingest-title">Connect repository</h3>
+              <p>Index code chunks into the vector store</p>
             </div>
-          )}
-
-          {successMsg && (
-            <div style={{
-              backgroundColor: 'var(--success-subtle)',
-              border: '1px solid rgba(16, 185, 129, 0.3)',
-              color: 'var(--success)',
-              padding: '10px 14px',
-              borderRadius: 'var(--radius-sm)',
-              fontSize: '13px',
-              marginBottom: '16px',
-            }}>
-              {successMsg}
-            </div>
-          )}
-
-          {/* Action Buttons */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
             <button
               type="button"
+              className="btn-ghost btn-icon-only"
               onClick={onClose}
-              disabled={loading}
-              style={{
-                padding: '9px 16px',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: '13px',
-                color: 'var(--text-secondary)',
-                border: '1px solid var(--border-medium)',
-              }}
+              aria-label="Close"
             >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              style={{
-                padding: '9px 20px',
-                borderRadius: 'var(--radius-sm)',
-                fontSize: '13px',
-                fontWeight: 500,
-                backgroundColor: 'var(--accent-primary)',
-                color: '#ffffff',
-                opacity: loading ? 0.7 : 1,
-              }}
-            >
-              {loading ? (sourceType === 'github' ? 'Cloning & Indexing...' : 'Indexing AST Chunks...') : 'Connect & Index'}
+              <X size={14} weight="regular" />
             </button>
           </div>
-        </form>
+
+          <form className="modal-body" onSubmit={handleIngest}>
+            <div className="add-repo-tabs" role="tablist">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={sourceType === 'github'}
+                className={`add-repo-tab${sourceType === 'github' ? ' active' : ''}`}
+                onClick={() => setSourceType('github')}
+              >
+                GitHub URL
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={sourceType === 'local'}
+                className={`add-repo-tab${sourceType === 'local' ? ' active' : ''}`}
+                onClick={() => setSourceType('local')}
+              >
+                Local path
+              </button>
+            </div>
+
+            <div className="field">
+              <label htmlFor="modal-repo-path">
+                {sourceType === 'github' ? 'Repository URL' : 'Folder path'}
+              </label>
+              <input
+                id="modal-repo-path"
+                type="text"
+                value={inputPath}
+                onChange={(e) => setInputPath(e.target.value)}
+                placeholder={sourceType === 'github' ? 'https://github.com/pallets/flask' : 'D:/projects/my-repo'}
+                disabled={loading}
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="modal-repo-id">Identifier</label>
+              <input
+                id="modal-repo-id"
+                type="text"
+                value={customRepoId}
+                onChange={(e) => setCustomRepoId(e.target.value)}
+                placeholder="Optional, derived from the path"
+                disabled={loading}
+              />
+            </div>
+
+            {error && <div className="inline-msg err" role="alert">{error}</div>}
+            {successMsg && <div className="inline-msg ok" role="status">{successMsg}</div>}
+
+            <div className="modal-actions">
+              <button type="button" className="btn-ghost" onClick={onClose} disabled={loading}>
+                Cancel
+              </button>
+              <MagneticButton type="submit" className="btn-primary" disabled={loading}>
+                {loading ? (sourceType === 'github' ? 'Cloning' : 'Indexing') : 'Index'}
+                <span className="btn-icon">
+                  {sourceType === 'github'
+                    ? <GithubLogo size={13} weight="regular" />
+                    : <FolderSimple size={13} weight="regular" />}
+                </span>
+              </MagneticButton>
+            </div>
+          </form>
+        </div>
       </div>
     </div>
   );

@@ -1,5 +1,9 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
+import { FileCode, PaperPlaneTilt } from '@phosphor-icons/react';
 import { askQuestion } from '../services/api';
+import { gsap, useGSAP } from '../lib/gsapSetup';
+import { useSpotlight } from '../hooks/useSpotlight';
+import MagneticButton from './MagneticButton';
 
 const STARTERS = [
   'How does AST chunking work in this repo?',
@@ -12,11 +16,46 @@ export default function ChatView({ activeRepo }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const bottomRef = useRef(null);
+  const areaRef = useRef(null);
+  const emptyRef = useRef(null);
+  const promptRef = useRef(null);
+
+  useSpotlight(promptRef, [activeRepo, messages.length]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    const scroller = areaRef.current;
+    if (!scroller) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    gsap.to(scroller, {
+      duration: reduce ? 0 : 0.45,
+      scrollTo: { y: 'max' },
+      ease: 'power2.out',
+    });
   }, [messages, loading]);
+
+  useGSAP(() => {
+    if (messages.length > 0) return;
+    const mm = gsap.matchMedia();
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+      tl.from('.empty-copy', { y: 14, autoAlpha: 0, duration: 0.48 })
+        .from('.empty-visual', { y: 18, autoAlpha: 0, duration: 0.55 }, '<0.1')
+        .from('.prompt-card', { y: 12, autoAlpha: 0, duration: 0.38, stagger: 0.06 }, '-=0.22');
+    });
+    return () => mm.revert();
+  }, { scope: emptyRef, dependencies: [messages.length, activeRepo] });
+
+  useGSAP(() => {
+    if (messages.length === 0 && !loading) return;
+    const rows = areaRef.current?.querySelectorAll('.msg-row');
+    const last = rows?.[rows.length - 1];
+    if (!last) return;
+    const mm = gsap.matchMedia();
+    mm.add('(prefers-reduced-motion: no-preference)', () => {
+      gsap.from(last, { y: 12, autoAlpha: 0, duration: 0.4, ease: 'power3.out' });
+    });
+    return () => mm.revert();
+  }, { scope: areaRef, dependencies: [messages.length, loading] });
 
   const send = async (text) => {
     const q = (text || input).trim();
@@ -35,53 +74,65 @@ export default function ChatView({ activeRepo }) {
   };
 
   const onKey = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      send();
+    }
   };
 
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      {/* Messages */}
-      <div className="chat-area">
+    <div className="view-pane">
+      <div className="chat-area" ref={areaRef} aria-live="polite">
         {messages.length === 0 ? (
-          <div className="empty-state">
-            <div className="empty-icon">&lt;/&gt;</div>
-            <div className="empty-title">
-              {activeRepo ? `Ask about ${activeRepo}` : 'No repository connected'}
+          <div className="empty-state" ref={emptyRef}>
+            <div className="empty-copy">
+              <h1 className="empty-title">
+                {activeRepo ? `Ask about ${activeRepo}` : 'No repository connected'}
+              </h1>
+              <p className="empty-sub">
+                {activeRepo
+                  ? 'Answers come from indexed files, cited by path and line.'
+                  : 'Add a repository in the sidebar to start.'}
+              </p>
+              {activeRepo && (
+                <div className="prompt-grid" ref={promptRef}>
+                  {STARTERS.map((s) => (
+                    <button
+                      key={s}
+                      type="button"
+                      className="prompt-card"
+                      data-spotlight
+                      onClick={() => send(s)}
+                    >
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-            <div className="empty-sub">
-              {activeRepo
-                ? 'Ask anything about functions, architecture, dependencies, or security logic.'
-                : 'Add a repository from the sidebar to get started.'}
-            </div>
-            {activeRepo && (
-              <div className="prompt-grid">
-                {STARTERS.map((s, i) => (
-                  <button key={i} className="prompt-card" onClick={() => send(s)}>
-                    {s}
-                  </button>
-                ))}
-              </div>
-            )}
+            <figure className="empty-visual">
+              <img
+                src="/empty-ask.png"
+                alt="Overhead view of a meeting table with three notebooks and a closed laptop"
+              />
+            </figure>
           </div>
         ) : (
           messages.map((msg, i) => (
-            <div key={i} className={`msg-row ${msg.role}`}>
+            <div key={`${msg.role}-${i}`} className={`msg-row ${msg.role}`}>
               <div className="msg-label">
-                {msg.role === 'user' ? 'YOU' : 'ASSISTANT'}
+                {msg.role === 'user' ? 'You' : 'Assistant'}
               </div>
-              <div className={`msg-bubble ${msg.role} ${msg.isError ? 'error' : ''}`}>
+              <div className={`msg-bubble ${msg.role}${msg.isError ? ' error' : ''}`}>
                 {msg.content}
                 {msg.citations && msg.citations.length > 0 && (
                   <div className="citations-block">
-                    <div className="citations-label">SOURCES</div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>
+                    <div className="citations-label">Sources</div>
+                    <div className="citation-list">
                       {msg.citations.map((c, ci) => (
-                        <span key={ci} className="citation-pill">
-                          <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                            <polyline points="14 2 14 8 20 8"/>
-                          </svg>
-                          {c.file}:{c.line_start}–{c.line_end}
+                        <span key={`${c.file}-${ci}`} className="citation-pill">
+                          <FileCode size={12} weight="regular" />
+                          {c.file}:{c.line_start}-{c.line_end}
                         </span>
                       ))}
                     </div>
@@ -94,37 +145,51 @@ export default function ChatView({ activeRepo }) {
 
         {loading && (
           <div className="msg-row assistant">
-            <div className="msg-label">ASSISTANT</div>
-            <div className="typing-row">
-              <span className="typing-dot" />
-              <span className="typing-dot" />
-              <span className="typing-dot" />
+            <div className="msg-label">Assistant</div>
+            <div className="msg-skeleton" aria-label="Waiting for answer">
+              <div className="skel-line" />
+              <div className="skel-line" />
+              <div className="skel-line short" />
             </div>
           </div>
         )}
-        <div ref={bottomRef} />
       </div>
 
-      {/* Input bar */}
       <div className="input-bar-wrap">
-        <div className="input-bar">
-          <textarea
-            className="chat-input"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={onKey}
-            placeholder={activeRepo ? `Ask about ${activeRepo}…` : 'Connect a repository first…'}
-            rows={1}
-            disabled={loading || !activeRepo}
-          />
-          <button
+        <form
+          className="input-bar"
+          onSubmit={(e) => {
+            e.preventDefault();
+            send();
+          }}
+        >
+          <div className="input-bar-inner">
+            <label className="sr-only" htmlFor="chat-input">Question</label>
+            <textarea
+              id="chat-input"
+              className="chat-input"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={onKey}
+              placeholder={activeRepo ? `Ask about ${activeRepo}` : 'Connect a repository first'}
+              rows={1}
+              disabled={loading || !activeRepo}
+            />
+            <p className="input-hint">
+              <kbd>Enter</kbd> to send, <kbd>Shift</kbd>+<kbd>Enter</kbd> for a new line
+            </p>
+          </div>
+          <MagneticButton
+            type="submit"
             className="btn-primary"
-            onClick={() => send()}
             disabled={loading || !input.trim() || !activeRepo}
           >
             Send
-          </button>
-        </div>
+            <span className="btn-icon">
+              <PaperPlaneTilt size={13} weight="regular" />
+            </span>
+          </MagneticButton>
+        </form>
       </div>
     </div>
   );
