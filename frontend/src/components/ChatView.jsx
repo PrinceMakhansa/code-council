@@ -1,66 +1,58 @@
 import { useState, useRef } from 'react';
-import { FileCode, PaperPlaneTilt } from '@phosphor-icons/react';
+import { FileCode, PaperPlaneRight, WarningCircle, Check, Copy } from '@phosphor-icons/react';
 import { askQuestion } from '../services/api';
-import { gsap, useGSAP } from '../lib/gsapSetup';
-import MagneticButton from './MagneticButton';
+import { useGSAP } from '../lib/gsapSetup';
 
 export default function ChatView({ activeRepo }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
+  const [copiedIndex, setCopiedIndex] = useState(null);
   const areaRef = useRef(null);
-  const emptyRef = useRef(null);
   const inputRef = useRef(null);
 
   useGSAP(() => {
     const scroller = areaRef.current;
     if (!scroller) return;
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    gsap.to(scroller, {
-      duration: reduce ? 0 : 0.45,
-      scrollTo: { y: 'max' },
-      ease: 'power2.out',
-    });
-  }, { scope: areaRef, dependencies: [messages.length, loading] });
-
-  useGSAP(() => {
-    if (messages.length > 0) return;
-    const mm = gsap.matchMedia();
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
-      const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
-      tl.from('.empty-title', { y: 16, autoAlpha: 0, duration: 0.5 })
-        .from('.empty-sub', { y: 10, autoAlpha: 0, duration: 0.38 }, '-=0.28');
-    });
-    return () => mm.revert();
-  }, { scope: emptyRef, dependencies: [messages.length, activeRepo] });
-
-  useGSAP(() => {
-    if (messages.length === 0 && !loading) return;
-    const rows = areaRef.current?.querySelectorAll('.msg-row');
-    const last = rows?.[rows.length - 1];
-    if (!last) return;
-    const mm = gsap.matchMedia();
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
-      gsap.from(last, { y: 12, autoAlpha: 0, duration: 0.4, ease: 'power3.out' });
-    });
-    return () => mm.revert();
+    scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' });
   }, { scope: areaRef, dependencies: [messages.length, loading] });
 
   const send = async (text) => {
     const q = (text || input).trim();
-    if (!q || loading) return;
+    if (!q || loading || !activeRepo) return;
     setInput('');
     if (inputRef.current) inputRef.current.style.height = '';
     setMessages((p) => [...p, { role: 'user', content: q }]);
     setLoading(true);
+
     try {
       const data = await askQuestion(q, activeRepo);
-      setMessages((p) => [...p, { role: 'assistant', content: data.answer, citations: data.citations || [] }]);
+      setMessages((p) => [
+        ...p,
+        {
+          role: 'assistant',
+          content: data.answer,
+          citations: data.citations || [],
+        },
+      ]);
     } catch (err) {
-      setMessages((p) => [...p, { role: 'assistant', content: err.message || 'Request failed.', isError: true }]);
+      setMessages((p) => [
+        ...p,
+        {
+          role: 'assistant',
+          content: err.message || 'Failed to retrieve answer from backend.',
+          isError: true,
+        },
+      ]);
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleCopy = (content, index) => {
+    navigator.clipboard.writeText(content);
+    setCopiedIndex(index);
+    setTimeout(() => setCopiedIndex(null), 1500);
   };
 
   const onKey = (e) => {
@@ -74,33 +66,35 @@ export default function ChatView({ activeRepo }) {
     <div className="view-pane">
       <div className="chat-area" ref={areaRef} aria-live="polite" aria-busy={loading}>
         {messages.length === 0 ? (
-          <div className="empty-state" ref={emptyRef}>
-            <div className="empty-copy">
-              <h1 className="empty-title">
-                {activeRepo || 'No repository'}
-              </h1>
-              <p className="empty-sub">
-                {activeRepo
-                  ? 'Ask from the index. Answers cite the file and line they came from.'
-                  : 'Index a codebase in the sidebar, then ask from the files.'}
-              </p>
-            </div>
+          <div className="empty-state">
+            <h1 className="empty-title">
+              {activeRepo ? `Ask ${activeRepo}` : 'No Repository Selected'}
+            </h1>
+            <p className="empty-sub">
+              {activeRepo
+                ? 'Ask natural language questions about architecture, functions, or data flows. Answers include exact file and line citations.'
+                : 'Select or index a repository in the sidebar to start asking questions.'}
+            </p>
           </div>
         ) : (
           messages.map((msg, i) => (
             <div key={`${msg.role}-${i}`} className={`msg-row ${msg.role}`}>
               <div className="msg-label">
-                {msg.role === 'user' ? 'You' : 'Assistant'}
+                {msg.role === 'user' ? 'Question' : 'CodeCouncil'}
               </div>
               <div className={`msg-bubble ${msg.role}${msg.isError ? ' error' : ''}`}>
+                {msg.isError && (
+                  <WarningCircle size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: '6px' }} />
+                )}
                 {msg.content}
+
                 {msg.citations && msg.citations.length > 0 && (
                   <div className="citations-block">
-                    <div className="citations-label">Sources</div>
+                    <div className="citations-label">Sources Cited</div>
                     <div className="citation-list">
                       {msg.citations.map((c, ci) => (
-                        <span key={`${c.file}-${ci}`} className="citation-pill">
-                          <FileCode size={12} weight="regular" />
+                        <span key={`${c.file}-${ci}`} className="citation-pill" title={`${c.file}:${c.line_start}-${c.line_end}`}>
+                          <FileCode size={12} weight="bold" />
                           {c.file}:{c.line_start}-{c.line_end}
                         </span>
                       ))}
@@ -108,15 +102,27 @@ export default function ChatView({ activeRepo }) {
                   </div>
                 )}
               </div>
+              {msg.role === 'assistant' && !msg.isError && (
+                <button
+                  type="button"
+                  onClick={() => handleCopy(msg.content, i)}
+                  className="btn-ghost"
+                  style={{ alignSelf: 'flex-start', padding: '2px 6px', fontSize: '11px', marginTop: '2px' }}
+                  title="Copy answer"
+                >
+                  {copiedIndex === i ? <Check size={12} /> : <Copy size={12} />}
+                  <span style={{ marginLeft: '4px' }}>{copiedIndex === i ? 'Copied' : 'Copy'}</span>
+                </button>
+              )}
             </div>
           ))
         )}
 
         {loading && (
           <div className="msg-row assistant">
-            <div className="msg-label">Assistant</div>
-            <div className="msg-skeleton" aria-label="Waiting for answer">
-              <div className="skel-line" />
+            <div className="msg-label">CodeCouncil</div>
+            <div className="msg-skeleton" aria-label="Retrieving context and answering">
+              <div className="skel-line" style={{ width: '40%' }} />
               <div className="skel-line" />
               <div className="skel-line short" />
             </div>
@@ -133,7 +139,7 @@ export default function ChatView({ activeRepo }) {
           }}
         >
           <div className="input-bar-inner">
-            <label className="sr-only" htmlFor="chat-input">Question</label>
+            <label className="sr-only" htmlFor="chat-input">Ask Question</label>
             <textarea
               id="chat-input"
               ref={inputRef}
@@ -143,27 +149,25 @@ export default function ChatView({ activeRepo }) {
                 setInput(e.target.value);
                 const el = e.target;
                 el.style.height = 'auto';
-                el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+                el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
               }}
               onKeyDown={onKey}
-              placeholder={activeRepo ? `Ask ${activeRepo}` : 'Index a repository first'}
+              placeholder={activeRepo ? `Ask anything about ${activeRepo}...` : 'Select or ingest a repository first'}
               rows={1}
               disabled={loading || !activeRepo}
             />
             <p className="input-hint">
-              <kbd>Enter</kbd> to send, <kbd>Shift</kbd>+<kbd>Enter</kbd> for a new line
+              <kbd>Enter</kbd> to submit, <kbd>Shift</kbd>+<kbd>Enter</kbd> for newline
             </p>
           </div>
-          <MagneticButton
+          <button
             type="submit"
             className="btn-primary"
             disabled={loading || !input.trim() || !activeRepo}
           >
+            <PaperPlaneRight size={13} weight="bold" />
             Send
-            <span className="btn-icon">
-              <PaperPlaneTilt size={13} weight="regular" />
-            </span>
-          </MagneticButton>
+          </button>
         </form>
       </div>
     </div>

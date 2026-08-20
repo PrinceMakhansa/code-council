@@ -4,7 +4,6 @@ import Header from './components/Header';
 import ChatView from './components/ChatView';
 import ReviewView from './components/ReviewView';
 import SkipLink from './components/SkipLink';
-import NoiseOverlay from './components/NoiseOverlay';
 import { checkHealth } from './services/api';
 import { gsap, useGSAP } from './lib/gsapSetup';
 
@@ -31,22 +30,29 @@ export default function App() {
     document.documentElement.setAttribute('data-theme', theme);
     localStorage.setItem('cc_theme', theme);
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'dark' ? '#121214' : '#f4f4f5');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#09090b' : '#fafafa');
   }, [theme]);
 
   useEffect(() => {
-    const check = async () => setIsHealthy(await checkHealth());
+    let mounted = true;
+    const check = async () => {
+      const healthy = await checkHealth();
+      if (mounted) setIsHealthy(healthy);
+    };
     check();
-    const id = setInterval(check, 10000);
-    return () => clearInterval(id);
+    const id = setInterval(check, 8000);
+    return () => {
+      mounted = false;
+      clearInterval(id);
+    };
   }, []);
 
   useGSAP(() => {
     const mm = gsap.matchMedia();
     mm.add('(prefers-reduced-motion: no-preference)', () => {
       const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
-      tl.from('.sidebar', { x: -24, autoAlpha: 0, duration: 0.55 })
-        .from('.main-area', { autoAlpha: 0, duration: 0.45 }, '-=0.3');
+      tl.from('.sidebar', { x: -16, autoAlpha: 0, duration: 0.35 })
+        .from('.main-area', { autoAlpha: 0, duration: 0.3 }, '-=0.15');
     });
     return () => mm.revert();
   }, { scope: shellRef });
@@ -60,7 +66,6 @@ export default function App() {
   return (
     <div ref={shellRef} className={`app-shell${navOpen ? ' nav-open' : ''}`}>
       <SkipLink />
-      <NoiseOverlay />
       <button
         type="button"
         className="nav-scrim"

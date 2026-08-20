@@ -2,13 +2,13 @@ import { useState } from 'react';
 import {
   Plus,
   X,
-  GithubLogo,
-  FolderSimple,
   Sun,
   Moon,
+  Folder,
+  CheckCircle,
+  WarningCircle,
 } from '@phosphor-icons/react';
 import { ingestRepository } from '../services/api';
-import MagneticButton from './MagneticButton';
 
 export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy, theme, onSetTheme }) {
   const [adding, setAdding] = useState(false);
@@ -20,24 +20,25 @@ export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy, th
 
   const handleIngest = async (e) => {
     e.preventDefault();
-    if (!inputPath.trim()) return;
+    if (!inputPath.trim() || loading) return;
     setLoading(true);
     setFeedback(null);
+
     try {
       const derivedId = repoId.trim() ||
-        inputPath.trim().replace(/\/+$/, '').replace(/\.git$/, '').split('/').pop() ||
-        'repo';
+        inputPath.trim().replace(/\/+$/, '').replace(/\.git$/, '').split('/').pop()?.split('\\').pop() ||
+        'repository';
       const res = await ingestRepository(inputPath.trim(), derivedId);
-      setFeedback({ type: 'ok', msg: `Indexed ${res.chunks || 0} chunks` });
-      onSelectRepo(res.repo_id);
+      setFeedback({ type: 'ok', msg: `Indexed ${res.chunks || 0} chunks successfully.` });
+      onSelectRepo(res.repo_id || derivedId);
       setTimeout(() => {
         setAdding(false);
         setInputPath('');
         setRepoId('');
         setFeedback(null);
-      }, 1600);
+      }, 1500);
     } catch (err) {
-      setFeedback({ type: 'err', msg: err.message || 'Ingestion failed' });
+      setFeedback({ type: 'err', msg: err.message || 'Ingestion failed.' });
     } finally {
       setLoading(false);
     }
@@ -56,7 +57,7 @@ export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy, th
         <div className="sidebar-mark" aria-hidden="true">CC</div>
         <div>
           <span className="sidebar-logo-text">CodeCouncil</span>
-          <span className="sidebar-logo-sub">Ask and review code</span>
+          <span className="sidebar-logo-sub">AI Codebase Intelligence</span>
         </div>
       </div>
 
@@ -71,15 +72,15 @@ export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy, th
             onClick={() => onSelectRepo(r)}
             aria-current={r === activeRepo ? 'true' : undefined}
           >
-            <FolderSimple className="repo-icon" size={15} weight="regular" />
+            <Folder className="repo-icon" size={14} weight={r === activeRepo ? 'fill' : 'regular'} />
             <span className="repo-item-name">{r}</span>
           </button>
         ))}
 
         {!adding && (
           <button type="button" className="add-repo-btn" onClick={() => setAdding(true)}>
-            <Plus size={14} weight="regular" />
-            Add repository
+            <Plus size={13} weight="bold" />
+            Index Repository
           </button>
         )}
 
@@ -103,13 +104,13 @@ export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy, th
                   className={`add-repo-tab${sourceType === 'local' ? ' active' : ''}`}
                   onClick={() => setSourceType('local')}
                 >
-                  Local path
+                  Local Path
                 </button>
               </div>
 
               <div className="field">
                 <label htmlFor="repo-path">
-                  {sourceType === 'github' ? 'Repository URL' : 'Folder path'}
+                  {sourceType === 'github' ? 'Git Remote URL' : 'Local Directory Path'}
                 </label>
                 <input
                   id="repo-path"
@@ -125,36 +126,32 @@ export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy, th
               </div>
 
               <div className="field">
-                <label htmlFor="repo-id">Identifier</label>
+                <label htmlFor="repo-id">Repository Identifier (optional)</label>
                 <input
                   id="repo-id"
                   type="text"
                   value={repoId}
                   onChange={(e) => setRepoId(e.target.value)}
-                  placeholder="Optional, derived from the path"
+                  placeholder="Auto-derived from path"
                   disabled={loading}
                 />
               </div>
 
               {feedback && (
                 <div className={`inline-msg ${feedback.type}`} role="status">
+                  {feedback.type === 'ok' ? <CheckCircle size={13} style={{ display: 'inline', marginRight: '4px' }} /> : <WarningCircle size={13} style={{ display: 'inline', marginRight: '4px' }} />}
                   {feedback.msg}
                 </div>
               )}
 
               <div className="form-actions">
-                <MagneticButton
+                <button
                   type="submit"
                   className="btn-primary btn-fill"
                   disabled={loading || !inputPath.trim()}
                 >
-                  {loading ? (sourceType === 'github' ? 'Cloning' : 'Indexing') : 'Index'}
-                  <span className="btn-icon">
-                    {sourceType === 'github'
-                      ? <GithubLogo size={13} weight="regular" />
-                      : <FolderSimple size={13} weight="regular" />}
-                  </span>
-                </MagneticButton>
+                  {loading ? (sourceType === 'github' ? 'Cloning & Indexing...' : 'Indexing...') : 'Ingest'}
+                </button>
                 <button
                   type="button"
                   className="btn-ghost btn-icon-only"
@@ -162,7 +159,7 @@ export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy, th
                   disabled={loading}
                   aria-label="Cancel"
                 >
-                  <X size={14} weight="regular" />
+                  <X size={13} weight="bold" />
                 </button>
               </div>
             </div>
@@ -173,7 +170,7 @@ export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy, th
       <div className="sidebar-footer">
         <div className="status-pill">
           <span className={`status-dot${isHealthy ? ' on' : ''}`} aria-hidden="true" />
-          <span>{isHealthy ? 'API online' : 'API offline'}</span>
+          <span>{isHealthy ? 'Backend Connected' : 'Backend Offline'}</span>
         </div>
         <div className="theme-switch" role="group" aria-label="Color theme">
           <button
@@ -182,7 +179,7 @@ export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy, th
             onClick={() => onSetTheme('light')}
             aria-pressed={theme === 'light'}
           >
-            <Sun size={13} weight="regular" />
+            <Sun size={12} weight="regular" />
             Light
           </button>
           <button
@@ -191,7 +188,7 @@ export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy, th
             onClick={() => onSetTheme('dark')}
             aria-pressed={theme === 'dark'}
           >
-            <Moon size={13} weight="regular" />
+            <Moon size={12} weight="regular" />
             Dark
           </button>
         </div>
