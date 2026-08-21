@@ -1,45 +1,9 @@
 import { useState, useRef } from 'react';
-import { ShieldCheck, Lightning, Cube, Play, WarningCircle } from '@phosphor-icons/react';
+import { Play, WarningCircle } from '@phosphor-icons/react';
 import { requestReview } from '../services/api';
+import { ROLE_META } from '../lib/reviewHelpers';
+import ReviewTimeline from './ReviewTimeline';
 import { gsap, useGSAP } from '../lib/gsapSetup';
-
-const ROLE_META = {
-  Security: { Icon: ShieldCheck, desc: 'Audits vulnerabilities, injection, path traversal, and unsafe executions.' },
-  Performance: { Icon: Lightning, desc: 'Evaluates computational complexity, hot loops, and memory usage.' },
-  Architecture: { Icon: Cube, desc: 'Assesses coupling, modularity, boundary contracts, and clean design.' },
-};
-
-function normalizeAgent(agent) {
-  if (agent.round1 || agent.round2) {
-    return {
-      role: agent.role,
-      round1: agent.round1 || {},
-      round2: agent.round2 || agent.round1 || {},
-    };
-  }
-
-  return {
-    role: agent.role,
-    round1: {
-      status: agent.status,
-      risk_level: agent.risk_level || 'unknown',
-      opinion: agent.opinion,
-    },
-    round2: {
-      status: agent.status,
-      risk_level: agent.risk_level || 'unknown',
-      opinion: agent.opinion,
-    },
-  };
-}
-
-function statusClass(status) {
-  const s = (status || '').toLowerCase();
-  if (s.includes('approv') || s === 'ok' || s === 'safe') return 'approved';
-  if (s.includes('flag') || s === 'blocked' || s === 'failed') return 'flagged';
-  if (s.includes('concern') || s.includes('warn') || s.includes('needs')) return 'concerned';
-  return '';
-}
 
 export default function ReviewView({ activeRepo }) {
   const [desc, setDesc] = useState('');
@@ -55,7 +19,12 @@ export default function ReviewView({ activeRepo }) {
     mm.add('(prefers-reduced-motion: no-preference)', () => {
       const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
       tl.from('.verdict-banner', { y: 12, autoAlpha: 0, duration: 0.35 })
-        .from('.agent-card', { y: 10, autoAlpha: 0, duration: 0.3, stagger: 0.06 }, '-=0.15');
+        .from(
+          '.tl-agent, .tl-cell',
+          { y: 10, autoAlpha: 0, duration: 0.3, stagger: 0.05 },
+          '-=0.15'
+        )
+        .from('.tl-verdict', { scale: 0.92, autoAlpha: 0, duration: 0.3 }, '-=0.1');
     });
     return () => mm.revert();
   }, { scope: resultRef, dependencies: [result] });
@@ -81,8 +50,6 @@ export default function ReviewView({ activeRepo }) {
       });
     }
   };
-
-  const verdictApproved = result?.verdict === 'APPROVED';
 
   return (
     <div className="review-area" ref={areaRef} aria-busy={loading}>
@@ -156,57 +123,13 @@ export default function ReviewView({ activeRepo }) {
         <div ref={resultRef}>
           <div className="verdict-banner">
             <div className="verdict-tag">Council Verdict</div>
-            <div className={`verdict-title ${verdictApproved ? 'approved' : 'needs-changes'}`}>
+            <div className={`verdict-title ${result.verdict === 'APPROVED' ? 'approved' : 'needs-changes'}`}>
               {result.verdict}
             </div>
             {result.summary && <p className="verdict-summary">{result.summary}</p>}
           </div>
 
-          <div className="agents-bento">
-            {result.agents?.map((agent, i) => {
-              const a = normalizeAgent(agent);
-              const meta = ROLE_META[a.role] || { Icon: Cube };
-              const Icon = meta.Icon;
-              const r2Status = a.round2?.status || a.round1?.status || 'unknown';
-              const r2Risk = a.round2?.risk_level || a.round1?.risk_level;
-              const cls = statusClass(r2Status);
-
-              return (
-                <article key={`${a.role}-${i}`} className="agent-card">
-                  <div className="agent-card-header">
-                    <span className="agent-role">
-                      <Icon size={14} weight="bold" />
-                      {a.role} Agent
-                    </span>
-                    <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
-                      {r2Risk && r2Risk !== 'none' && (
-                        <span className="agent-status" style={{ opacity: 0.85 }}>
-                          risk: {r2Risk}
-                        </span>
-                      )}
-                      <span className={`agent-status ${cls}`}>
-                        {r2Status}
-                      </span>
-                    </div>
-                  </div>
-
-                  {a.round1?.opinion && (
-                    <>
-                      <div className="agent-round-label">Round 1 (Initial Analysis)</div>
-                      <p className="agent-opinion">{a.round1.opinion}</p>
-                    </>
-                  )}
-
-                  {a.round2?.opinion && a.round2.opinion !== a.round1?.opinion && (
-                    <>
-                      <div className="agent-round-label">Round 2 (Rebuttal / Revision)</div>
-                      <p className="agent-opinion">{a.round2.opinion}</p>
-                    </>
-                  )}
-                </article>
-              );
-            })}
-          </div>
+          <ReviewTimeline result={result} />
         </div>
       )}
     </div>
