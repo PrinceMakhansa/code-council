@@ -1,17 +1,20 @@
 import os
 
 
-def generate_answer(question: str, chunks: list[dict], model: str = None) -> str:
+def generate_answer(question: str, chunks: list[dict] | None = None, model: str = None) -> str:
     provider = os.environ.get("LLM_PROVIDER", "openrouter")
     if model is None:
         model = os.environ.get("LLM_MODEL", "google/gemini-2.0-flash-001")
     api_key = os.environ.get("LLM_API_KEY") or os.environ.get("GEMINI_API_KEY")
 
-    context = "\n\n".join(
-        f"[{c.get('file', '?')}:{c.get('start_line', '?')}-{c.get('end_line', '?')}]\n{c['text']}"
-        for c in chunks
-    )
-    prompt = f"""Based on the following code, answer the question. Cite sources using [file:line] format.
+    if chunks is None:
+        prompt = question
+    else:
+        context = "\n\n".join(
+            f"[{c.get('file', '?')}:{c.get('start_line', '?')}-{c.get('end_line', '?')}]\n{c['text']}"
+            for c in chunks
+        )
+        prompt = f"""Based on the following code, answer the question. Cite sources using [file:line] format.
 
 Question: {question}
 
@@ -35,13 +38,21 @@ Answer:"""
 
 
 def _call_openrouter(prompt: str, model: str, api_key: str) -> str:
+    import time
+
     import requests
-    resp = requests.post(
-        "https://openrouter.ai/api/v1/chat/completions",
-        headers={"Authorization": f"Bearer {api_key}"},
-        json={"model": model, "messages": [{"role": "user", "content": prompt}]},
-        timeout=60,
-    )
+
+    resp = None
+    for attempt in range(4):
+        resp = requests.post(
+            "https://openrouter.ai/api/v1/chat/completions",
+            headers={"Authorization": f"Bearer {api_key}"},
+            json={"model": model, "messages": [{"role": "user", "content": prompt}]},
+            timeout=60,
+        )
+        if resp.status_code != 429:
+            break
+        time.sleep(6 * (attempt + 1))
     resp.raise_for_status()
     return resp.json()["choices"][0]["message"]["content"]
 
