@@ -66,6 +66,17 @@ def parse_agent_response(response: str | None) -> dict:
         return None
 
     parsed = extract_parsed(response)
+    depth = 0
+    while isinstance(parsed, dict) and depth < 3:
+        inner = parsed.get("opinion")
+        if not isinstance(inner, str):
+            break
+        unwrapped = extract_parsed(inner)
+        if unwrapped is None:
+            break
+        parsed = unwrapped
+        depth += 1
+
     if parsed is not None:
         return {
             "status": normalize_status(str(parsed.get("status", "concerned"))),
