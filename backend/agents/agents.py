@@ -50,19 +50,34 @@ def parse_agent_response(response: str | None) -> dict:
     if not isinstance(response, str):
         response = str(response)
 
-    try:
-        parsed = json.loads(response)
+    def extract_parsed(text: str):
+        candidates = [text.strip()]
+        start = text.find("{")
+        end = text.rfind("}")
+        if start != -1 and end > start:
+            candidates.append(text[start : end + 1])
+        for candidate in candidates:
+            try:
+                parsed = json.loads(candidate)
+                if isinstance(parsed, dict):
+                    return parsed
+            except (json.JSONDecodeError, TypeError):
+                continue
+        return None
+
+    parsed = extract_parsed(response)
+    if parsed is not None:
         return {
-            "status": normalize_status(parsed.get("status", "concerned")),
-            "opinion": parsed.get("opinion", "No opinion provided."),
-            "risk_level": normalize_risk(parsed.get("risk_level", "medium")),
+            "status": normalize_status(str(parsed.get("status", "concerned"))),
+            "opinion": str(parsed.get("opinion", "No opinion provided.")),
+            "risk_level": normalize_risk(str(parsed.get("risk_level", "medium"))),
         }
-    except (json.JSONDecodeError, TypeError):
-        return {
-            "status": "concerned",
-            "opinion": response.strip()[:500] if response.strip() else "Agent returned invalid response.",
-            "risk_level": "medium",
-        }
+
+    return {
+        "status": "concerned",
+        "opinion": response.strip()[:500] if response.strip() else "Agent returned invalid response.",
+        "risk_level": "medium",
+    }
 
 
 def run_single_agent(role: str, change_description: str, repo_id: str, context_chunks: list[dict] = None) -> dict: # type: ignore
@@ -92,7 +107,7 @@ def run_single_agent(role: str, change_description: str, repo_id: str, context_c
         context=context
     )
     
-    response = generate_answer(prompt, context_chunks)
+    response = generate_answer(prompt, None)
     result = parse_agent_response(response)
     
     return {
@@ -139,7 +154,7 @@ Other agents' Round 1 opinions:
 
 You may revise your opinion based on their input. Respond with the same JSON format."""
         
-        response = generate_answer(revision_prompt, context_chunks)
+        response = generate_answer(revision_prompt, None)
         result = parse_agent_response(response)
         
         round2_results[role] = {
