@@ -52,7 +52,8 @@ def _call_openrouter(prompt: str, model: str, api_key: str) -> str:
         )
         if resp.status_code != 429:
             break
-        time.sleep(6 * (attempt + 1))
+        if attempt < 3:
+            time.sleep(6 * (attempt + 1))
     resp.raise_for_status()
     return resp.json()["choices"][0]["message"]["content"]
 
