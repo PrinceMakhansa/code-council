@@ -78,3 +78,78 @@ def test_parse_agent_response_handles_none(monkeypatch):
     assert parsed["status"] == "concerned"
     assert parsed["risk_level"] == "medium"
     assert parsed["opinion"] == "Agent returned empty response."
+
+
+def test_parse_agent_response_extracts_json_from_prose(monkeypatch):
+    module = _load_agents_module(monkeypatch)
+    raw = (
+        'Sure, here is my review:\n'
+        '{"status": "flagged", "opinion": "SQL injection risk.", '
+        '"risk_level": "high"}\nThanks.'
+    )
+
+    parsed = module.parse_agent_response(raw)
+
+    assert parsed["status"] == "flagged"
+    assert parsed["opinion"] == "SQL injection risk."
+    assert parsed["risk_level"] == "high"
+
+
+def test_parse_agent_response_extracts_json_from_markdown_fence(monkeypatch):
+    module = _load_agents_module(monkeypatch)
+    raw = (
+        '```json\n'
+        '{"status": "approved", "opinion": "Fine.", "risk_level": "low"}\n'
+        '```'
+    )
+
+    parsed = module.parse_agent_response(raw)
+
+    assert parsed["status"] == "approved"
+    assert parsed["opinion"] == "Fine."
+    assert parsed["risk_level"] == "low"
+
+
+def test_parse_agent_response_unwraps_nested_json_opinion(monkeypatch):
+    module = _load_agents_module(monkeypatch)
+    inner = json.dumps(
+        {"status": "approved", "opinion": "Safe.", "risk_level": "none"}
+    )
+    outer = json.dumps({"opinion": inner})
+
+    parsed = module.parse_agent_response(outer)
+
+    assert parsed["status"] == "approved"
+    assert parsed["opinion"] == "Safe."
+    assert parsed["risk_level"] == "none"
+
+
+def test_parse_agent_response_unwrap_is_bounded(monkeypatch):
+    module = _load_agents_module(monkeypatch)
+    payload = json.dumps(
+        {"status": "approved", "opinion": "Safe.", "risk_level": "none"}
+    )
+    for _ in range(10):
+        payload = json.dumps({"opinion": payload})
+
+    parsed = module.parse_agent_response(payload)
+
+    assert set(parsed) == {"status", "opinion", "risk_level"}
+    assert parsed["opinion"]
+
+
+def test_parse_agent_response_keeps_valid_outer_when_opinion_has_braces(monkeypatch):
+    module = _load_agents_module(monkeypatch)
+    raw = json.dumps(
+        {
+            "status": "concerned",
+            "opinion": "Prefer {k: v} dict literals here.",
+            "risk_level": "medium",
+        }
+    )
+
+    parsed = module.parse_agent_response(raw)
+
+    assert parsed["status"] == "concerned"
+    assert parsed["opinion"] == "Prefer {k: v} dict literals here."
+    assert parsed["risk_level"] == "medium"
