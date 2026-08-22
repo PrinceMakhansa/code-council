@@ -66,3 +66,6 @@ htmlcov/
 
 # Scratch / debug scripts
 backend/test_*.py
+
+# Local server logs
+backend/uvicorn_*.log

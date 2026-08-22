@@ -99,10 +99,10 @@ Almost everything in this plan runs in parallel — the exceptions below are mar
 ## Phase 4 — Visualization
 
 ### Person B
-- [ ] Design the visualization: a simple timeline/flow showing each agent's Round-1 opinion, Round-2 revision (if any), and the final verdict — clarity over cleverness here
-- [ ] Build it in React (React Flow works well for this, or a simpler custom timeline component if you want to avoid a new dependency)
-- [ ] Connect it to the `/review` response
-- [ ] Polish: color-code by verdict (approve/needs-changes/risky), make agent reasoning readable at a glance
+- [x] Design the visualization: a simple timeline/flow showing each agent's Round-1 opinion, Round-2 revision (if any), and the final verdict — clarity over cleverness here
+- [x] Build it in React (React Flow works well for this, or a simpler custom timeline component if you want to avoid a new dependency)
+- [x] Connect it to the `/review` response
+- [x] Polish: color-code by verdict (approve/needs-changes/risky), make agent reasoning readable at a glance
 
 ### Person A
 - [ ] Bug-fix pass on retrieval based on everything found in Phases 2-3
