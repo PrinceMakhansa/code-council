@@ -1,0 +1,121 @@
+/* Astryx integration: layered imports + token bridge to cc design system.
+   Layer order is deliberate: our unlayered index.css always overrides astryx-base.
+   (@import ... layer(...) nests the libraries' own internal @layer blocks as
+   sublayers, so this one declaration governs the whole cascade.) */
+@layer reset, astryx-base, cc-overrides;
+
+@import '@astryxdesign/core/reset.css' layer(reset);
+@import '@astryxdesign/core/astryx.css' layer(astryx-base);
+@import '@astryxdesign/theme-neutral/theme.css' layer(astryx-base);
+
+/*
+  Token bridge: every Astryx color/radius/font-family token with a sensible cc
+  counterpart maps onto an existing index.css var. Right-hand sides are always
+  var() indirections, so the same lines resolve correctly in both themes.
+
+  The extra [data-astryx-theme] selector binds the override at the point where
+  the neutral theme actually DEFINES its tokens (@scope on that attribute),
+   ensuring cc values win even if the attribute lands on a wrapper element
+   instead of <html>. Both blocks carry identical var() indirections, resolved
+   at point-of-use against whichever cc scope applies; the dark/light split
+   exists only to mirror this file's original sketch.
+
+  Deliberately unmapped (no cc counterpart — left at theme defaults):
+  syntax palette, --color-overlay*, --color-on-*, skeleton/shadow/tint tokens,
+  decorative palette families, font-size scale, durations/spacing/weights,
+  --radius-none/page/full.
+*/
+@layer cc-overrides {
+  :root,
+  [data-theme="dark"],
+  [data-astryx-theme]:not([data-theme="light"]) {
+    /* backgrounds */
+    --color-background-body: var(--bg);
+    --color-background-surface: var(--surface);
+    --color-background-card: var(--surface);
+    --color-background-popover: var(--elevated);
+    --color-background-muted: var(--hover);
+    --color-background-inverted: var(--inv-bg);
+
+    /* accent + neutrals */
+    --color-accent: var(--accent);
+    --color-accent-muted: var(--accent-soft);
+    --color-neutral: var(--accent-soft);
+
+    /* text */
+    --color-text-primary: var(--text);
+    --color-text-secondary: var(--text-2);
+    --color-text-disabled: var(--text-3);
+    --color-text-accent: var(--accent);
+
+    /* icons */
+    --color-icon-primary: var(--text);
+    --color-icon-secondary: var(--text-2);
+    --color-icon-disabled: var(--text-3);
+    --color-icon-accent: var(--accent);
+
+    /* status */
+    --color-success: var(--ok);
+    --color-error: var(--bad);
+    --color-warning: var(--warn);
+    --color-success-muted: var(--ok-bg);
+    --color-error-muted: var(--bad-bg);
+    --color-warning-muted: var(--warn-bg);
+
+    /* borders */
+    --color-border: var(--border);
+    --color-border-emphasized: var(--border-md);
+
+    /* radii (theme scale matches cc exactly: 6 / 10 / 12 px) */
+    --radius-inner: var(--r-sm);
+    --radius-element: var(--r-md);
+    --radius-container: var(--r-lg);
+
+    /* fonts */
+    --font-family-body: var(--font-sans);
+    --font-family-heading: var(--font-sans);
+    --font-family-code: var(--font-mono);
+  }
+
+  [data-theme="light"],
+  [data-astryx-theme][data-theme="light"] {
+    --color-background-body: var(--bg);
+    --color-background-surface: var(--surface);
+    --color-background-card: var(--surface);
+    --color-background-popover: var(--elevated);
+    --color-background-muted: var(--hover);
+    --color-background-inverted: var(--inv-bg);
+
+    --color-accent: var(--accent);
+    --color-accent-muted: var(--accent-soft);
+    --color-neutral: var(--accent-soft);
+
+    --color-text-primary: var(--text);
+    --color-text-secondary: var(--text-2);
+    --color-text-disabled: var(--text-3);
+    --color-text-accent: var(--accent);
+
+    --color-icon-primary: var(--text);
+    --color-icon-secondary: var(--text-2);
+    --color-icon-disabled: var(--text-3);
+    --color-icon-accent: var(--accent);
+
+    --color-success: var(--ok);
+    --color-error: var(--bad);
+    --color-warning: var(--warn);
+    --color-success-muted: var(--ok-bg);
+    --color-error-muted: var(--bad-bg);
+    --color-warning-muted: var(--warn-bg);
+
+    --color-border: var(--border);
+    --color-border-emphasized: var(--border-md);
+
+    --radius-inner: var(--r-sm);
+    --radius-element: var(--r-md);
+    --radius-container: var(--r-lg);
+
+    --font-family-body: var(--font-sans);
+    --font-family-heading: var(--font-sans);
+    --font-family-code: var(--font-mono);
+  }
+}

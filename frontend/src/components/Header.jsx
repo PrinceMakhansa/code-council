@@ -1,4 +1,5 @@
 import { ChatCircleText, Scales, List } from '@phosphor-icons/react';
+import { TabList, Tab } from '@astryxdesign/core/TabList';
 
 const TABS = [
   { id: 'chat', label: 'Q&A Chat', Icon: ChatCircleText },
@@ -12,20 +13,22 @@ export default function Header({ activeTab, setActiveTab, activeRepo, onMenu }) 
         <List size={15} weight="bold" />
       </button>
 
-      <nav className="tab-switcher" aria-label="Workspace view">
+      <TabList
+        className="tab-switcher"
+        aria-label="Workspace view"
+        value={activeTab}
+        onChange={setActiveTab}
+      >
         {TABS.map(({ id, label, Icon }) => (
-          <button
+          <Tab
             key={id}
-            type="button"
-            className={`tab-btn${activeTab === id ? ' active' : ''}`}
-            onClick={() => setActiveTab(id)}
-            aria-current={activeTab === id ? 'page' : undefined}
-          >
-            <Icon size={14} weight={activeTab === id ? 'bold' : 'regular'} />
-            <span>{label}</span>
-          </button>
+            value={id}
+            label={label}
+            icon={<Icon size={14} weight="regular" />}
+            selectedIcon={<Icon size={14} weight="bold" />}
+          />
         ))}
-      </nav>
+      </TabList>
 
       <div className="topbar-meta" title={`Active Repository: ${activeRepo || 'None'}`}>
         repo: {activeRepo || 'none'}

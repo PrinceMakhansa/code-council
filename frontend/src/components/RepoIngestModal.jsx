@@ -1,5 +1,12 @@
 import { useState } from 'react';
-import { X, GithubLogo, FolderSimple } from '@phosphor-icons/react';
+import { GithubLogo, FolderSimple } from '@phosphor-icons/react';
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { TextInput } from '@astryxdesign/core/TextInput';
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from '@astryxdesign/core/SegmentedControl';
+import { Button } from '@astryxdesign/core/Button';
 import { ingestRepository } from '../services/api';
 import MagneticButton from './MagneticButton';
 
@@ -10,8 +17,6 @@ export default function RepoIngestModal({ isOpen, onClose, onRepoIngested }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
-
-  if (!isOpen) return null;
 
   const handleIngest = async (e) => {
     e.preventDefault();
@@ -46,92 +51,66 @@ export default function RepoIngestModal({ isOpen, onClose, onRepoIngested }) {
     }
   };
 
+  const requestClose = (open) => {
+    if (!open) onClose();
+  };
+
   return (
-    <div className="modal-scrim" role="dialog" aria-modal="true" aria-labelledby="ingest-title">
-      <div className="modal-panel">
-        <div className="modal-panel-inner">
-          <div className="modal-head">
-            <div>
-              <h3 id="ingest-title">Connect repository</h3>
-              <p>Index code chunks into the vector store</p>
-            </div>
-            <button
-              type="button"
-              className="btn-ghost btn-icon-only"
-              onClick={onClose}
-              aria-label="Close"
-            >
-              <X size={14} weight="regular" />
-            </button>
-          </div>
+    <Dialog isOpen={isOpen} onOpenChange={requestClose} purpose="form">
+      <DialogHeader
+        title="Connect repository"
+        subtitle="Index code chunks into the vector store"
+        onOpenChange={requestClose}
+      />
+      <form onSubmit={handleIngest} style={{ display: 'grid', gap: 14 }}>
+        <SegmentedControl
+          value={sourceType}
+          onChange={setSourceType}
+          isDisabled={loading}
+          label="Source type"
+        >
+          <SegmentedControlItem value="github" label="GitHub URL" />
+          <SegmentedControlItem value="local" label="Local path" />
+        </SegmentedControl>
 
-          <form className="modal-body" onSubmit={handleIngest}>
-            <div className="add-repo-tabs" role="tablist">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={sourceType === 'github'}
-                className={`add-repo-tab${sourceType === 'github' ? ' active' : ''}`}
-                onClick={() => setSourceType('github')}
-              >
-                GitHub URL
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={sourceType === 'local'}
-                className={`add-repo-tab${sourceType === 'local' ? ' active' : ''}`}
-                onClick={() => setSourceType('local')}
-              >
-                Local path
-              </button>
-            </div>
+        <TextInput
+          id="modal-repo-path"
+          label={sourceType === 'github' ? 'Repository URL' : 'Folder path'}
+          value={inputPath}
+          onChange={(value) => setInputPath(value)}
+          placeholder={sourceType === 'github' ? 'https://github.com/pallets/flask' : 'D:/projects/my-repo'}
+          isDisabled={loading}
+        />
 
-            <div className="field">
-              <label htmlFor="modal-repo-path">
-                {sourceType === 'github' ? 'Repository URL' : 'Folder path'}
-              </label>
-              <input
-                id="modal-repo-path"
-                type="text"
-                value={inputPath}
-                onChange={(e) => setInputPath(e.target.value)}
-                placeholder={sourceType === 'github' ? 'https://github.com/pallets/flask' : 'D:/projects/my-repo'}
-                disabled={loading}
-              />
-            </div>
+        <TextInput
+          id="modal-repo-id"
+          label="Identifier"
+          value={customRepoId}
+          onChange={(value) => setCustomRepoId(value)}
+          placeholder="Optional, derived from the path"
+          isDisabled={loading}
+        />
 
-            <div className="field">
-              <label htmlFor="modal-repo-id">Identifier</label>
-              <input
-                id="modal-repo-id"
-                type="text"
-                value={customRepoId}
-                onChange={(e) => setCustomRepoId(e.target.value)}
-                placeholder="Optional, derived from the path"
-                disabled={loading}
-              />
-            </div>
+        {error && <div className="inline-msg err" role="alert">{error}</div>}
+        {successMsg && <div className="inline-msg ok" role="status">{successMsg}</div>}
 
-            {error && <div className="inline-msg err" role="alert">{error}</div>}
-            {successMsg && <div className="inline-msg ok" role="status">{successMsg}</div>}
-
-            <div className="modal-actions">
-              <button type="button" className="btn-ghost" onClick={onClose} disabled={loading}>
-                Cancel
-              </button>
-              <MagneticButton type="submit" className="btn-primary" disabled={loading}>
-                {loading ? (sourceType === 'github' ? 'Cloning' : 'Indexing') : 'Index'}
-                <span className="btn-icon">
-                  {sourceType === 'github'
-                    ? <GithubLogo size={13} weight="regular" />
-                    : <FolderSimple size={13} weight="regular" />}
-                </span>
-              </MagneticButton>
-            </div>
-          </form>
+        <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+          <Button variant="ghost" label="Cancel" onClick={onClose} isDisabled={loading} />
+          <MagneticButton className="magnetic-submit">
+            <Button
+              type="submit"
+              variant="primary"
+              isDisabled={loading}
+              icon={
+                sourceType === 'github'
+                  ? <GithubLogo size={13} weight="regular" />
+                  : <FolderSimple size={13} weight="regular" />
+              }
+              label={loading ? (sourceType === 'github' ? 'Cloning' : 'Indexing') : 'Index'}
+            />
+          </MagneticButton>
         </div>
-      </div>
-    </div>
+      </form>
+    </Dialog>
   );
 }
