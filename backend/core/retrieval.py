@@ -2,12 +2,15 @@ import os
 import shutil
 import stat
 import subprocess
+import logging
 from urllib.parse import urlparse
 
 import chromadb
 from core.chunking import chunk_repo
 from core.embeddings import encode, get_model
 from core.generation import generate_answer
+
+log = logging.getLogger(__name__)
 
 
 def _backend_dir() -> str:
@@ -118,6 +121,8 @@ def resolve_repo_path(repo_id: str, repo_path: str) -> str:
         or repo_path.startswith("git@")
     )
     if not is_remote:
+        if not os.path.isdir(repo_path):
+            raise ValueError(f"Local repository path not found: {repo_path}")
         return repo_path
 
     # Ensure URL ends with .git
@@ -177,13 +182,13 @@ def _make_chunk_id(file_path: str, start_line: int, base_path: str) -> str:
 def ingest_repo(repo_id: str, repo_path: str) -> int:
     local_path = resolve_repo_path(repo_id, repo_path)
     chunks = chunk_repo(local_path)
-    if not chunks:
-        return 0
-    vectors = encode(chunks)
     client = get_client()
     existing = {c.name for c in client.list_collections()}
     if repo_id in existing:
         client.delete_collection(repo_id)
+    if not chunks:
+        return 0
+    vectors = encode(chunks)
     collection = client.get_or_create_collection(repo_id)
     ids = [_make_chunk_id(c["file"], c["start_line"], local_path) for c in chunks]
     clean_meta = [{k: v for k, v in c.items() if k != "text"} for c in chunks]
@@ -204,27 +209,51 @@ def retrieve(question: str, repo_id: str, k: int = 5) -> list[dict]:
     if repo_id not in [c.name for c in existing]:
         raise ValueError(f"Repository '{repo_id}' not ingested. Call ingest_repo() first.")
     collection = client.get_collection(repo_id)
+    min_similarity = float(os.environ.get("CODECOUNCIL_MIN_SIMILARITY", "0.25"))
     results = collection.query(
         query_embeddings=[question_vec],
         n_results=k,
-        include=["metadatas", "documents"],
+        include=["metadatas", "documents", "embeddings"],
     )
     chunks = []
-    for meta, doc in zip(results["metadatas"][0], results["documents"][0]):
+    for meta, doc, vec in zip(
+        results["metadatas"][0], results["documents"][0], results["embeddings"][0]
+    ):
+        similarity = _cosine_similarity(question_vec, list(vec))
+        if similarity < min_similarity:
+            continue
         chunks.append({"text": doc, **meta})
     return chunks
 
 
+def _cosine_similarity(a: list[float], b: list[float]) -> float:
+    import math
+
+    dot = sum(x * y for x, y in zip(a, b))
+    norm_a = math.sqrt(sum(x * x for x in a))
+    norm_b = math.sqrt(sum(x * x for x in b))
+    if norm_a == 0 or norm_b == 0:
+        return 0.0
+    return dot / (norm_a * norm_b)
+
+
 def retrieve_and_answer(question: str, repo_id: str) -> dict:
     chunks = retrieve(question, repo_id)
+    citations = [
+        {"file": c["file"], "line_start": c["start_line"], "line_end": c["end_line"]}
+        for c in chunks
+    ]
     if not chunks:
         return {
             "answer": "No relevant code found for this question in the ingested repository.",
             "citations": [],
         }
-    answer = generate_answer(question, chunks)
-    citations = [
-        {"file": c["file"], "line_start": c["start_line"], "line_end": c["end_line"]}
-        for c in chunks
-    ]
+    try:
+        answer = generate_answer(question, chunks)
+    except Exception as exc:
+        log.exception("LLM generation failed; returning retrieved chunks without synthesis")
+        answer = (
+            "Retrieved relevant code below, but live answer generation failed "
+            f"({type(exc).__name__}). Citations are still valid."
+        )
     return {"answer": answer, "citations": citations}
