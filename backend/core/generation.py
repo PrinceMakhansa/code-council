@@ -25,7 +25,7 @@ Answer:"""
 
     if not api_key and provider != "ollama":
         # Fallback informative mock answer when no API key is supplied yet
-        return f"Found {len(chunks)} relevant code chunks in repository context. Set LLM_API_KEY or GEMINI_API_KEY in your .env file to enable live LLM generation."
+        return f"Found {len(chunks or [])} relevant code chunks in repository context. Set LLM_API_KEY or GEMINI_API_KEY in your .env file to enable live LLM generation."
 
     if provider in ("openrouter", "gemini"):
         return _call_openrouter(prompt, model, api_key)

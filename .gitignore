@@ -67,5 +67,14 @@ htmlcov/
 # Scratch / debug scripts
 backend/test_*.py
 
-# Local server logs
+# Local server logs / runtime artifacts
 backend/uvicorn_*.log
+backend/uvicorn_*.err
+backend/uvicorn_*.out
+
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+/graft/
+
+# superpowers subagent session logs — throwaway, not committed.
+/.superpowers/
+/.ignore

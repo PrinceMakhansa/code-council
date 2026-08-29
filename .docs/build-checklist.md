@@ -105,8 +105,8 @@ Almost everything in this plan runs in parallel — the exceptions below are mar
 - [x] Polish: color-code by verdict (approve/needs-changes/risky), make agent reasoning readable at a glance
 
 ### Person A
-- [ ] Bug-fix pass on retrieval based on everything found in Phases 2-3
-- [ ] Help test the visualization against a variety of repos/questions to catch retrieval-driven edge cases (e.g. no relevant chunks found)
+- [x] Bug-fix pass on retrieval based on everything found in Phases 2-3
+- [x] Help test the visualization against a variety of repos/questions to catch retrieval-driven edge cases (e.g. no relevant chunks found)
 
 **✅ Phase 4 done when:** the verdict visualization renders correctly for at least 3 different test feature-descriptions.
 
