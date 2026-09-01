@@ -86,6 +86,8 @@ export default function App() {
           setActiveTab={setActiveTab}
           activeRepo={activeRepo}
           onMenu={() => setNavOpen(true)}
+          theme={theme}
+          onSetTheme={setTheme}
         />
         {activeTab === 'chat'
           ? <ChatView activeRepo={activeRepo} />

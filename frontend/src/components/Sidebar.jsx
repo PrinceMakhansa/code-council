@@ -2,15 +2,13 @@ import { useState } from 'react';
 import {
   Plus,
   X,
-  Sun,
-  Moon,
   Folder,
   CheckCircle,
   WarningCircle,
 } from '@phosphor-icons/react';
 import { ingestRepository } from '../services/api';
 
-export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy, theme, onSetTheme }) {
+export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy }) {
   const [adding, setAdding] = useState(false);
   const [sourceType, setSourceType] = useState('github');
   const [inputPath, setInputPath] = useState('');
@@ -171,26 +169,6 @@ export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy, th
         <div className="status-pill">
           <span className={`status-dot${isHealthy ? ' on' : ''}`} aria-hidden="true" />
           <span>{isHealthy ? 'Backend Connected' : 'Backend Offline'}</span>
-        </div>
-        <div className="theme-switch" role="group" aria-label="Color theme">
-          <button
-            type="button"
-            className={`theme-opt${theme === 'light' ? ' active' : ''}`}
-            onClick={() => onSetTheme('light')}
-            aria-pressed={theme === 'light'}
-          >
-            <Sun size={12} weight="regular" />
-            Light
-          </button>
-          <button
-            type="button"
-            className={`theme-opt${theme === 'dark' ? ' active' : ''}`}
-            onClick={() => onSetTheme('dark')}
-            aria-pressed={theme === 'dark'}
-          >
-            <Moon size={12} weight="regular" />
-            Dark
-          </button>
         </div>
       </div>
     </aside>
