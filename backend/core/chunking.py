@@ -221,16 +221,60 @@ def should_index_file(file_path: str) -> bool:
     return ext in DOC_EXTENSIONS
 
 
+def _env_int(name: str, default: int) -> int:
+    try:
+        return int(os.environ.get(name, default))
+    except (TypeError, ValueError):
+        return default
+
+
 def chunk_repo(repo_path: str) -> list[dict]:
+    max_file_bytes = _env_int("CODECOUNCIL_MAX_FILE_BYTES", 1_000_000)
+    max_repo_bytes = _env_int("CODECOUNCIL_MAX_REPO_BYTES", 50_000_000)
+    repo_real = os.path.realpath(repo_path)
     all_chunks = []
+    total_bytes = 0
     for root, dirs, files in os.walk(repo_path):
-        dirs[:] = [d for d in dirs if d not in IGNORED_DIRS and not d.startswith(".")]
+        dirs[:] = [
+            d
+            for d in dirs
+            if d not in IGNORED_DIRS
+            and not d.startswith(".")
+            and not os.path.islink(os.path.join(root, d))
+        ]
         for fname in files:
             if fname.startswith("."):
                 continue
             fpath = os.path.join(root, fname)
+            if os.path.islink(fpath):
+                log.debug("Skipping symlinked file: %s", fpath)
+                continue
+            real_fpath = os.path.realpath(fpath)
+            if real_fpath != repo_real and not real_fpath.startswith(
+                repo_real + os.sep
+            ):
+                log.debug("Skipping file outside repository root: %s", fpath)
+                continue
             if not should_index_file(fpath):
                 continue
+            try:
+                size = os.path.getsize(fpath)
+            except OSError:
+                continue
+            if size > max_file_bytes:
+                log.debug(
+                    "Skipping oversized file %s (%s bytes > %s limit)",
+                    fpath,
+                    size,
+                    max_file_bytes,
+                )
+                continue
+            total_bytes += size
+            if total_bytes > max_repo_bytes:
+                raise ValueError(
+                    f"Repository exceeds CODECOUNCIL_MAX_REPO_BYTES limit "
+                    f"({max_repo_bytes} bytes)."
+                )
             try:
                 with open(fpath, "r", encoding="utf-8") as f:
                     source = f.read()

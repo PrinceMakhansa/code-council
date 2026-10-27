@@ -17,6 +17,13 @@ from core.retrieval import (  # noqa: E402
 )
 
 
+@pytest.fixture(autouse=True)
+def _isolate_storage(monkeypatch, tmp_path):
+    """Keep every test in this file off the real CHROMA_DB_PATH and allow local ingest."""
+    monkeypatch.setenv("CHROMA_DB_PATH", str(tmp_path / "chroma"))
+    monkeypatch.setenv("CODECOUNCIL_ALLOW_LOCAL_INGEST", "1")
+
+
 def test_generate_answer_without_key_and_no_chunks_returns_mock(monkeypatch):
     monkeypatch.delenv("LLM_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)

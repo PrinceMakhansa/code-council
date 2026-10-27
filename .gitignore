@@ -81,3 +81,7 @@ backend/uvicorn_*.out
 # superpowers subagent session logs — throwaway, not committed.
 /.superpowers/
 /.ignore
+
+*.log
+*.err
+*.out
