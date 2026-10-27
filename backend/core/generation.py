@@ -53,17 +53,36 @@ def _call_openrouter(prompt: str, model: str, api_key: str) -> str:
     import requests
 
     resp = None
+    models_payload = {}
+    if isinstance(model, list):
+        models_payload = {"models": model}
+    elif isinstance(model, str) and "," in model:
+        models_payload = {"models": [m.strip() for m in model.split(",") if m.strip()]}
+    elif isinstance(model, str) and model.endswith(":free") and model != "openrouter/free":
+        models_payload = {"models": [model, "openrouter/free"]}
+    else:
+        models_payload = {"model": model}
+
     for attempt in range(4):
         resp = requests.post(
             "https://openrouter.ai/api/v1/chat/completions",
             headers={"Authorization": f"Bearer {api_key}"},
-            json={"model": model, "messages": [{"role": "user", "content": prompt}]},
+            json={**models_payload, "messages": [{"role": "user", "content": prompt}]},
             timeout=60,
         )
         if resp.status_code != 429:
             break
         if attempt < 3:
-            time.sleep(6 * (attempt + 1))
+            headers = getattr(resp, "headers", {}) or {}
+            retry_after = headers.get("Retry-After")
+            if retry_after is not None:
+                try:
+                    sleep_time = float(retry_after)
+                except (ValueError, TypeError):
+                    sleep_time = 6 * (attempt + 1)
+            else:
+                sleep_time = 6 * (attempt + 1)
+            time.sleep(sleep_time)
     resp.raise_for_status()
     return resp.json()["choices"][0]["message"]["content"]
 
