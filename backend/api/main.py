@@ -80,6 +80,13 @@ def _raise_http(exc: Exception, where: str):
     raise HTTPException(status_code=500, detail="Internal server error") from exc
 
 
+@app.on_event("startup")
+def _warmup():
+    import threading
+    from core.embeddings import get_model
+    threading.Thread(target=get_model, daemon=True).start()
+
+
 @app.get("/health")
 async def health():
     return {"status": "ok"}
