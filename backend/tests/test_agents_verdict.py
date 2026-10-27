@@ -30,12 +30,13 @@ def _load_agents_module(monkeypatch):
     return importlib.import_module("agents.agents")
 
 
-def _agent_entry(role, status, risk_level):
+def _agent_entry(role, status, risk_level, confidence=80):
     round2 = {
         "role": role,
         "status": status,
         "opinion": f"{role} opinion.",
         "risk_level": risk_level,
+        "confidence": confidence,
         "revised": False,
     }
     round1 = dict(round2, revised=False)
@@ -154,3 +155,211 @@ def test_parse_then_aggregate_unanimous_high_risk_cannot_approve(monkeypatch):
     verdict, _ = module.aggregate_verdict(agents)
 
     assert verdict == "NEEDS CHANGES"
+
+
+def test_run_mediator_agent_success_approved(monkeypatch):
+    module = _load_agents_module(monkeypatch)
+    agents = [
+        _agent_entry("Security", "approved", "low", confidence=85),
+        _agent_entry("Performance", "approved", "none", confidence=90),
+        _agent_entry("Architecture", "approved", "low", confidence=88),
+    ]
+    mediator_payload = {
+        "verdict": "APPROVED",
+        "summary": "All domain specialists agree the proposed change meets security, performance, and architecture criteria.",
+        "critical_concern": "None",
+        "confidence": 95,
+    }
+
+    monkeypatch.setattr(
+        module,
+        "generate_answer",
+        lambda prompt, context: json.dumps(mediator_payload),
+    )
+
+    verdict, summary = module.run_mediator_agent("Add caching to user profile", agents)
+
+    assert verdict == "APPROVED"
+    assert summary == mediator_payload["summary"]
+
+
+def test_run_mediator_agent_success_needs_changes(monkeypatch):
+    module = _load_agents_module(monkeypatch)
+    agents = [
+        _agent_entry("Security", "flagged", "high", confidence=95),
+        _agent_entry("Performance", "approved", "none", confidence=90),
+        _agent_entry("Architecture", "concerned", "medium", confidence=75),
+    ]
+    mediator_payload = {
+        "verdict": "NEEDS CHANGES",
+        "summary": "Security specialist flagged unvalidated input reaching raw SQL queries; must be remediated.",
+        "critical_concern": "SQL Injection vulnerability",
+        "confidence": 92,
+    }
+
+    monkeypatch.setattr(
+        module,
+        "generate_answer",
+        lambda prompt, context: json.dumps(mediator_payload),
+    )
+
+    verdict, summary = module.run_mediator_agent("Allow raw SQL query input", agents)
+
+    assert verdict == "NEEDS CHANGES"
+    assert summary == mediator_payload["summary"]
+
+
+def test_run_mediator_agent_handles_markdown_fence(monkeypatch):
+    module = _load_agents_module(monkeypatch)
+    agents = [
+        _agent_entry("Security", "approved", "low"),
+    ]
+    raw_markdown = (
+        "```json\n"
+        '{\n  "verdict": "APPROVED",\n  "summary": "Clean and well-structured refactor.",\n  "critical_concern": "None",\n  "confidence": 88\n}\n'
+        "```"
+    )
+
+    monkeypatch.setattr(
+        module,
+        "generate_answer",
+        lambda prompt, context: raw_markdown,
+    )
+
+    verdict, summary = module.run_mediator_agent("Refactor utils", agents)
+
+    assert verdict == "APPROVED"
+    assert summary == "Clean and well-structured refactor."
+
+
+def test_run_mediator_agent_fallback_on_malformed_json(monkeypatch):
+    module = _load_agents_module(monkeypatch)
+    agents = [
+        _agent_entry("Security", "flagged", "high"),
+        _agent_entry("Performance", "approved", "none"),
+        _agent_entry("Architecture", "approved", "low"),
+    ]
+
+    monkeypatch.setattr(
+        module,
+        "generate_answer",
+        lambda prompt, context: "I cannot formulate a valid JSON output.",
+    )
+
+    verdict, summary = module.run_mediator_agent("Dangerous SQL query", agents)
+
+    assert verdict == "NEEDS CHANGES"
+    assert "High-risk issues flagged by: Security" in summary
+
+
+def test_run_mediator_agent_fallback_on_invalid_verdict_value(monkeypatch):
+    module = _load_agents_module(monkeypatch)
+    agents = [
+        _agent_entry("Security", "approved", "low"),
+        _agent_entry("Performance", "approved", "none"),
+        _agent_entry("Architecture", "approved", "low"),
+    ]
+    bad_payload = {
+        "verdict": "CONDITIONAL",
+        "summary": "Conditionally approved if tested.",
+    }
+
+    monkeypatch.setattr(
+        module,
+        "generate_answer",
+        lambda prompt, context: json.dumps(bad_payload),
+    )
+
+    verdict, summary = module.run_mediator_agent("Add helper", agents)
+
+    assert verdict == "APPROVED"
+    assert summary.startswith("All agents approved")
+
+
+def test_run_mediator_agent_fallback_on_missing_summary(monkeypatch):
+    module = _load_agents_module(monkeypatch)
+    agents = [
+        _agent_entry("Security", "approved", "low"),
+        _agent_entry("Performance", "approved", "none"),
+        _agent_entry("Architecture", "approved", "low"),
+    ]
+    bad_payload = {
+        "verdict": "APPROVED",
+        "summary": "   ",
+    }
+
+    monkeypatch.setattr(
+        module,
+        "generate_answer",
+        lambda prompt, context: json.dumps(bad_payload),
+    )
+
+    verdict, summary = module.run_mediator_agent("Add helper", agents)
+
+    assert verdict == "APPROVED"
+    assert summary.startswith("All agents approved")
+
+
+def test_run_mediator_agent_fallback_on_exception(monkeypatch):
+    module = _load_agents_module(monkeypatch)
+    agents = [
+        _agent_entry("Security", "flagged", "high"),
+    ]
+
+    def boom(prompt, context):
+        raise RuntimeError("LLM network failure")
+
+    monkeypatch.setattr(module, "generate_answer", boom)
+
+    verdict, summary = module.run_mediator_agent("Add route", agents)
+
+    assert verdict == "NEEDS CHANGES"
+    assert "High-risk issues flagged by: Security" in summary
+
+
+def test_run_mediator_agent_fallback_on_none_response(monkeypatch):
+    module = _load_agents_module(monkeypatch)
+    agents = [
+        _agent_entry("Security", "concerned", "medium"),
+    ]
+
+    monkeypatch.setattr(
+        module,
+        "generate_answer",
+        lambda prompt, context: None,
+    )
+
+    verdict, summary = module.run_mediator_agent("Refactor db", agents)
+
+    assert verdict == "NEEDS CHANGES"
+    assert "Agents raised concerns: Security" in summary
+
+
+def test_run_orchestration_invokes_mediator_and_retains_confidence(monkeypatch):
+    module = _load_agents_module(monkeypatch)
+
+    def mock_generate(prompt, context):
+        if "Principal Software Engineer" in prompt:
+            return json.dumps({
+                "verdict": "APPROVED",
+                "summary": "Council chair approves change after review.",
+                "critical_concern": "None",
+                "confidence": 92,
+            })
+        return json.dumps({
+            "status": "approved",
+            "opinion": "Looks sound.",
+            "risk_level": "low",
+            "confidence": 85,
+        })
+
+    monkeypatch.setattr(module, "generate_answer", mock_generate)
+
+    res = module.run_orchestration("Add metrics counter", "test-repo")
+
+    assert res["verdict"] == "APPROVED"
+    assert res["summary"] == "Council chair approves change after review."
+    assert len(res["agents"]) == 3
+    for agent_entry in res["agents"]:
+        assert agent_entry["round1"]["confidence"] == 85
+        assert agent_entry["round2"]["confidence"] == 85

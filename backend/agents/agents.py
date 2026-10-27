@@ -2,7 +2,7 @@ import json
 
 from core.retrieval import retrieve
 from core.generation import generate_answer
-from agents.prompts import AGENT_ROLES
+from agents.prompts import AGENT_ROLES, MEDIATOR_PROMPT
 
 
 def format_context(chunks: list[dict]) -> str:
@@ -13,6 +13,52 @@ def format_context(chunks: list[dict]) -> str:
         f"[{c.get('file', '?')}:{c.get('start_line', '?')}-{c.get('end_line', '?')}]\n{c['text']}"
         for c in chunks
     )
+
+
+def extract_json_payload(text: str) -> dict | None:
+    """Extract and parse the first valid JSON object found in text."""
+    if not isinstance(text, str):
+        return None
+
+    cleaned = text.strip()
+    candidates = [cleaned]
+
+    # Handle markdown code fence
+    fence_start = cleaned.find("```")
+    if fence_start != -1:
+        fence_end = cleaned.rfind("```")
+        if fence_end > fence_start:
+            fence_block = cleaned[fence_start : fence_end + 3]
+            lines = fence_block.splitlines()
+            if len(lines) >= 3:
+                candidates.append("\n".join(lines[1:-1]).strip())
+
+    start = cleaned.find("{")
+    end = cleaned.rfind("}")
+    if start != -1 and end > start:
+        candidates.append(cleaned[start : end + 1])
+
+    for candidate in candidates:
+        try:
+            parsed = json.loads(candidate)
+            if isinstance(parsed, dict):
+                return parsed
+        except (json.JSONDecodeError, TypeError):
+            continue
+    return None
+
+
+def normalize_confidence(value, default: int = 70) -> int:
+    """Convert confidence value to int clamped between 0 and 100."""
+    if value is None:
+        return default
+    try:
+        if isinstance(value, str):
+            value = value.strip().rstrip("%")
+        val = int(round(float(value)))
+        return max(0, min(100, val))
+    except (ValueError, TypeError):
+        return default
 
 
 def parse_agent_response(response: str | None) -> dict:
@@ -45,33 +91,19 @@ def parse_agent_response(response: str | None) -> dict:
             "status": "concerned",
             "opinion": "Agent returned empty response.",
             "risk_level": "medium",
+            "confidence": 50,
         }
 
     if not isinstance(response, str):
         response = str(response)
 
-    def extract_parsed(text: str):
-        candidates = [text.strip()]
-        start = text.find("{")
-        end = text.rfind("}")
-        if start != -1 and end > start:
-            candidates.append(text[start : end + 1])
-        for candidate in candidates:
-            try:
-                parsed = json.loads(candidate)
-                if isinstance(parsed, dict):
-                    return parsed
-            except (json.JSONDecodeError, TypeError):
-                continue
-        return None
-
-    parsed = extract_parsed(response)
+    parsed = extract_json_payload(response)
     depth = 0
     while isinstance(parsed, dict) and depth < 3:
         inner = parsed.get("opinion")
         if not isinstance(inner, str):
             break
-        unwrapped = extract_parsed(inner)
+        unwrapped = extract_json_payload(inner)
         if unwrapped is None:
             break
         parsed = unwrapped
@@ -80,6 +112,7 @@ def parse_agent_response(response: str | None) -> dict:
     if parsed is not None:
         status = normalize_status(str(parsed.get("status", "concerned")))
         risk_level = normalize_risk(str(parsed.get("risk_level", "medium")))
+        confidence = normalize_confidence(parsed.get("confidence"), default=70)
 
         if risk_level == "high":
             status = "flagged"
@@ -90,16 +123,18 @@ def parse_agent_response(response: str | None) -> dict:
             "status": status,
             "opinion": str(parsed.get("opinion", "No opinion provided.")),
             "risk_level": risk_level,
+            "confidence": confidence,
         }
 
     return {
         "status": "concerned",
         "opinion": response.strip()[:500] if response.strip() else "Agent returned invalid response.",
         "risk_level": "medium",
+        "confidence": 50,
     }
 
 
-def run_single_agent(role: str, change_description: str, repo_id: str, context_chunks: list[dict] = None) -> dict: # type: ignore
+def run_single_agent(role: str, change_description: str, repo_id: str, context_chunks: list[dict] = None) -> dict:  # type: ignore
     """
     Run a single agent review.
     
@@ -110,7 +145,7 @@ def run_single_agent(role: str, change_description: str, repo_id: str, context_c
         context_chunks: Pre-retrieved chunks (optional, will retrieve if not provided)
     
     Returns:
-        Dict with role, status, opinion, risk_level
+        Dict with role, status, opinion, risk_level, confidence
     """
     if role not in AGENT_ROLES:
         raise ValueError(f"Unknown agent role: {role}. Available: {list(AGENT_ROLES.keys())}")
@@ -134,7 +169,65 @@ def run_single_agent(role: str, change_description: str, repo_id: str, context_c
         "status": result["status"],
         "opinion": result["opinion"],
         "risk_level": result["risk_level"],
+        "confidence": result["confidence"],
     }
+
+
+def format_agent_opinions(agents: list[dict]) -> str:
+    """Format final round agent opinions for the mediator prompt."""
+    if not agents:
+        return "No agent evaluations available."
+    lines = []
+    for agent in agents:
+        role = agent.get("role", "Unknown")
+        info = agent.get("round2", agent)
+        status = info.get("status", "unknown")
+        risk = info.get("risk_level", "unknown")
+        confidence = info.get("confidence", "unknown")
+        opinion = info.get("opinion", "No opinion provided.")
+        lines.append(
+            f"- {role} (Status: {status}, Risk: {risk}, Confidence: {confidence}%):\n  {opinion}"
+        )
+    return "\n".join(lines)
+
+
+def run_mediator_agent(change_description: str, final_agents: list[dict]) -> tuple[str, str]:
+    """
+    Run the Council Chair / Mediator agent to synthesize specialist evaluations into a final verdict.
+    Falls back to aggregate_verdict(final_agents) if generation or parsing fails.
+
+    Returns:
+        tuple of (verdict, summary)
+    """
+    try:
+        agent_opinions = format_agent_opinions(final_agents)
+        prompt = MEDIATOR_PROMPT.format(
+            change_description=change_description,
+            agent_opinions=agent_opinions,
+        )
+        response = generate_answer(prompt, None)
+        if not response or not isinstance(response, str):
+            return aggregate_verdict(final_agents)
+
+        parsed = extract_json_payload(response)
+        if not isinstance(parsed, dict):
+            return aggregate_verdict(final_agents)
+
+        raw_verdict = parsed.get("verdict")
+        if not isinstance(raw_verdict, str):
+            return aggregate_verdict(final_agents)
+
+        normalized_verdict = raw_verdict.strip().upper().replace("_", " ")
+        if normalized_verdict not in {"APPROVED", "NEEDS CHANGES"}:
+            return aggregate_verdict(final_agents)
+
+        summary = parsed.get("summary")
+        if not summary or not isinstance(summary, str) or not summary.strip():
+            return aggregate_verdict(final_agents)
+
+        return normalized_verdict, summary.strip()
+    except Exception:
+        return aggregate_verdict(final_agents)
 
 
 def run_orchestration(change_description: str, repo_id: str) -> dict:
@@ -142,9 +235,10 @@ def run_orchestration(change_description: str, repo_id: str) -> dict:
     Run the full multi-agent orchestration:
     Round 1: Each agent gives independent opinion
     Round 2: Each agent sees others' Round 1 opinions and can revise once
+    Mediator: Principal Engineer synthesizes final verdict and summary
     
     Returns:
-        Dict with agents (list of round results), final_verdict, summary
+        Dict with agents (list of round results), verdict, summary
     """
     roles = list(AGENT_ROLES.keys())
     
@@ -158,7 +252,7 @@ def run_orchestration(change_description: str, repo_id: str) -> dict:
     round2_results = {}
     for role in roles:
         other_opinions = "\n".join(
-            f"- {r}: {round1_results[r]['opinion']} (Status: {round1_results[r]['status']}, Risk: {round1_results[r]['risk_level']})"
+            f"- {r}: {round1_results[r]['opinion']} (Status: {round1_results[r]['status']}, Risk: {round1_results[r]['risk_level']}, Confidence: {round1_results[r]['confidence']}%)"
             for r in roles if r != role
         )
         
@@ -181,7 +275,8 @@ You may revise your opinion based on their input. Respond with the same JSON for
             "status": result["status"],
             "opinion": result["opinion"],
             "risk_level": result["risk_level"],
-            "revised": result["opinion"] != round1_results[role]["opinion"]
+            "confidence": result["confidence"],
+            "revised": result["opinion"] != round1_results[role]["opinion"],
         }
     
     final_agents = []
@@ -192,7 +287,7 @@ You may revise your opinion based on their input. Respond with the same JSON for
             "round2": round2_results[role]
         })
     
-    verdict, summary = aggregate_verdict(final_agents)
+    verdict, summary = run_mediator_agent(change_description, final_agents)
     
     return {
         "agents": final_agents,

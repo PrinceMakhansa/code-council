@@ -22,7 +22,8 @@ Respond with a JSON object:
 {{
   "status": "flagged" | "approved" | "concerned",
   "opinion": "Your detailed security analysis (2-3 sentences). Be specific about what you found or why it's safe.",
-  "risk_level": "high" | "medium" | "low" | "none"
+  "risk_level": "high" | "medium" | "low" | "none",
+  "confidence": <integer 0-100 representing confidence in this evaluation>
 }}"""
     },
     "Performance": {
@@ -48,7 +49,8 @@ Respond with a JSON object:
 {{
   "status": "flagged" | "approved" | "concerned",
   "opinion": "Your detailed performance analysis (2-3 sentences). Be specific about what you found or why it's performant.",
-  "risk_level": "high" | "medium" | "low" | "none"
+  "risk_level": "high" | "medium" | "low" | "none",
+  "confidence": <integer 0-100 representing confidence in this evaluation>
 }}"""
     },
     "Architecture": {
@@ -75,7 +77,30 @@ Respond with a JSON object:
 {{
   "status": "flagged" | "approved" | "concerned",
   "opinion": "Your detailed architectural analysis (2-3 sentences). Be specific about what you found or why it's well-designed.",
-  "risk_level": "high" | "medium" | "low" | "none"
+  "risk_level": "high" | "medium" | "low" | "none",
+  "confidence": <integer 0-100 representing confidence in this evaluation>
 }}"""
     }
 }
+
+MEDIATOR_PROMPT = """You are a Principal Software Engineer acting as Council Chair reviewing a proposed code change.
+You have received independent evaluations from three specialized domain agents (Security, Performance, and Architecture).
+
+Change Description:
+{change_description}
+
+Agent Evaluations:
+{agent_opinions}
+
+Your task: Synthesize the specialist reviews and render an authoritative final verdict for the council.
+Carefully weigh security vulnerabilities, performance bottlenecks, and architectural integrity.
+If any severe risk or unaddressed vulnerability exists, verdict must be "NEEDS CHANGES".
+If the risks are acceptable or resolved, verdict can be "APPROVED".
+
+Respond with a JSON object:
+{{
+  "verdict": "APPROVED" | "NEEDS CHANGES",
+  "summary": "2-3 sentence synthesis explaining the verdict, weighing security, performance, and architecture.",
+  "critical_concern": "The single most critical concern or 'None' if approved.",
+  "confidence": <integer 0-100 representing confidence in this final verdict>
+}}"""
