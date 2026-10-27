@@ -5,7 +5,7 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Ask questions about a codebase with citations, or run a multi-agent review across security, performance, and architecture." />
-    <meta name="theme-color" content="#121214" />
+    <meta name="theme-color" content="#0b1220" id="theme-color-meta" />
     <meta name="color-scheme" content="dark light" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -14,6 +14,25 @@
       rel="stylesheet"
     />
     <title>CodeCouncil | Ask and review codebases</title>
+    <script>
+      // Set the theme before first paint so a saved light theme never flashes dark.
+      (function () {
+        var theme = 'dark';
+        try {
+          var saved = localStorage.getItem('cc_theme');
+          if (saved === 'light' || saved === 'dark') {
+            theme = saved;
+          } else if (window.matchMedia('(prefers-color-scheme: light)').matches) {
+            theme = 'light';
+          }
+        } catch (e) {
+          /* storage blocked: keep the dark default */
+        }
+        document.documentElement.setAttribute('data-theme', theme);
+        var meta = document.getElementById('theme-color-meta');
+        if (meta) meta.setAttribute('content', theme === 'dark' ? '#0b1220' : '#f8fafc');
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

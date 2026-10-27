@@ -27,14 +27,14 @@ Web-based IDE companion interface designed for dark-room coding environments, te
 ## Capabilities and Constraints
 
 - **Backend:** Python, FastAPI, ChromaDB, Sentence-Transformers, raw Google Gemini API.
-- **Frontend:** React (Vite), GSAP animations, Lucide icons, Dark IDE design system.
+- **Frontend:** React (Vite), GSAP animations, Phosphor icons, slate dark and light design system.
 - **Modes:** Dual-mode navigation: Q&A Chat with citations & Multi-Agent Council Review stream.
 - **Repository Management:** Switch active ingested repos and inspect indexing status.
 
 ## Brand Commitments
 
 - **Name:** CodeCouncil
-- **Aesthetic Direction:** Dark / Technical IDE aesthetic with terminal-grade precision, monospace citations, crisp borders, high data density, and distinct agent role identities (Security in Amber/Crimson, Performance in Emerald/Cyan, Architecture in Violet/Indigo).
+- **Aesthetic Direction:** Slate dark and slate light technical IDE aesthetic with terminal-grade precision, monospace citations, crisp borders, high data density, and distinct agent role identities (Security in Amber, Performance in Mint, Architecture in Azure).
 - **Tone:** Analytical, authoritative, precise, transparent.
 
 ## Evidence on Hand

@@ -67,6 +67,9 @@ htmlcov/
 # Scratch / debug scripts
 backend/test_*.py
 
+# Local design inspection artifacts
+.taste-skill/
+
 # Local server logs / runtime artifacts
 backend/uvicorn_*.log
 backend/uvicorn_*.err

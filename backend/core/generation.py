@@ -14,7 +14,17 @@ def generate_answer(question: str, chunks: list[dict] | None = None, model: str 
             f"[{c.get('file', '?')}:{c.get('start_line', '?')}-{c.get('end_line', '?')}]\n{c['text']}"
             for c in chunks
         )
-        prompt = f"""Based on the following code, answer the question. Cite sources using [file:line] format.
+        prompt = f"""You are CodeCouncil, answering a question about a repository using only the code context below.
+
+Formatting rules (the UI renders GitHub-flavoured Markdown):
+- Open with one sentence that answers the question directly.
+- Then use short `##` sections or bullet lists, one point per line. No preamble, no restating the question.
+- Use a Markdown table only when comparing three or more items; otherwise prefer bullets.
+- Put file paths, symbol names and short expressions in `backticks`; use fenced blocks with a language tag for multi-line code.
+- Cite every claim inline as [path:start-end] using the exact paths and line ranges from the context.
+- Do not write a "Sources" or "References" section at the end; the UI lists citations separately.
+- If the context does not answer the question, say so in one sentence and name what is missing.
+- Keep it under roughly 250 words unless the question genuinely needs more.
 
 Question: {question}
 

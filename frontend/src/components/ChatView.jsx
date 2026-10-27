@@ -1,7 +1,21 @@
 import { useState, useRef } from 'react';
-import { FileCode, PaperPlaneRight, WarningCircle, Check, Copy } from '@phosphor-icons/react';
+import {
+  FileCode,
+  PaperPlaneRight,
+  WarningCircle,
+  Check,
+  Copy,
+  ArrowUpRight,
+} from '@phosphor-icons/react';
 import { askQuestion } from '../services/api';
+import Markdown from './Markdown';
 import { useGSAP } from '../lib/gsapSetup';
+
+const SUGGESTIONS = [
+  'Where is the retrieval pipeline implemented?',
+  'How are functions and classes chunked?',
+  'Which files call the Gemini API?',
+];
 
 export default function ChatView({ activeRepo }) {
   const [messages, setMessages] = useState([]);
@@ -64,37 +78,73 @@ export default function ChatView({ activeRepo }) {
 
   return (
     <div className="view-pane">
+      <header className="view-head">
+        <div className="view-head-inner">
+          <h1 className="view-title">{activeRepo ? `Ask ${activeRepo}` : 'Ask a codebase'}</h1>
+          <p className="view-sub">
+            {activeRepo
+              ? 'Natural-language answers, cited down to the file and line range they came from.'
+              : 'Select or index a repository in the sidebar to start asking questions.'}
+          </p>
+        </div>
+      </header>
+
       <div className="chat-area" ref={areaRef} aria-live="polite" aria-busy={loading}>
         {messages.length === 0 ? (
           <div className="empty-state">
-            <h1 className="empty-title">
-              {activeRepo ? `Ask ${activeRepo}` : 'No Repository Selected'}
-            </h1>
-            <p className="empty-sub">
-              {activeRepo
-                ? 'Ask natural language questions about architecture, functions, or data flows. Answers include exact file and line citations.'
-                : 'Select or index a repository in the sidebar to start asking questions.'}
-            </p>
+            <div className="empty-copy">
+              <h2 className="empty-title">Start with a question</h2>
+              <p className="empty-sub">
+                {activeRepo
+                  ? 'Ask about architecture, a data flow, or one function. Every answer returns the chunks it used.'
+                  : 'Index a repository to unlock questions about its structure and implementation.'}
+              </p>
+
+              {activeRepo && (
+                <ul className="prompt-list">
+                  {SUGGESTIONS.map((q) => (
+                    <li key={q}>
+                      <button type="button" className="prompt-chip" onClick={() => send(q)}>
+                        <span>{q}</span>
+                        <ArrowUpRight size={13} weight="bold" aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <figure className="empty-visual" aria-hidden="true">
+              <img src="/empty-ask.png" alt="" />
+            </figure>
           </div>
         ) : (
           messages.map((msg, i) => (
             <div key={`${msg.role}-${i}`} className={`msg-row ${msg.role}`}>
               <div className="msg-label">
-                {msg.role === 'user' ? 'Question' : 'CodeCouncil'}
+                {msg.role === 'user' ? 'You' : 'CodeCouncil'}
               </div>
               <div className={`msg-bubble ${msg.role}${msg.isError ? ' error' : ''}`}>
                 {msg.isError && (
-                  <WarningCircle size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: '6px' }} />
+                  <WarningCircle size={14} className="msg-error-icon" aria-hidden="true" />
                 )}
-                {msg.content}
+                {msg.role === 'assistant' && !msg.isError ? (
+                  <Markdown>{msg.content}</Markdown>
+                ) : (
+                  msg.content
+                )}
 
                 {msg.citations && msg.citations.length > 0 && (
                   <div className="citations-block">
-                    <div className="citations-label">Sources Cited</div>
+                    <div className="citations-label">Sources cited</div>
                     <div className="citation-list">
                       {msg.citations.map((c, ci) => (
-                        <span key={`${c.file}-${ci}`} className="citation-pill" title={`${c.file}:${c.line_start}-${c.line_end}`}>
-                          <FileCode size={12} weight="bold" />
+                        <span
+                          key={`${c.file}-${ci}`}
+                          className="citation-pill"
+                          title={`${c.file}:${c.line_start}-${c.line_end}`}
+                        >
+                          <FileCode size={12} weight="bold" aria-hidden="true" />
                           {c.file}:{c.line_start}-{c.line_end}
                         </span>
                       ))}
@@ -106,12 +156,11 @@ export default function ChatView({ activeRepo }) {
                 <button
                   type="button"
                   onClick={() => handleCopy(msg.content, i)}
-                  className="btn-ghost"
-                  style={{ alignSelf: 'flex-start', padding: '2px 6px', fontSize: '11px', marginTop: '2px' }}
+                  className="msg-action"
                   title="Copy answer"
                 >
-                  {copiedIndex === i ? <Check size={12} /> : <Copy size={12} />}
-                  <span style={{ marginLeft: '4px' }}>{copiedIndex === i ? 'Copied' : 'Copy'}</span>
+                  {copiedIndex === i ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
+                  <span>{copiedIndex === i ? 'Copied' : 'Copy'}</span>
                 </button>
               )}
             </div>
@@ -139,7 +188,7 @@ export default function ChatView({ activeRepo }) {
           }}
         >
           <div className="input-bar-inner">
-            <label className="sr-only" htmlFor="chat-input">Ask Question</label>
+            <label className="sr-only" htmlFor="chat-input">Ask a question</label>
             <textarea
               id="chat-input"
               ref={inputRef}
@@ -165,7 +214,7 @@ export default function ChatView({ activeRepo }) {
             className="btn-primary"
             disabled={loading || !input.trim() || !activeRepo}
           >
-            <PaperPlaneRight size={13} weight="bold" />
+            <PaperPlaneRight size={13} weight="bold" aria-hidden="true" />
             Send
           </button>
         </form>

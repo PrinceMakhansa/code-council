@@ -17,6 +17,14 @@ export const ROLE_META = {
 
 export const FALLBACK_ICON = Cube;
 
+export function roleTone(role = '') {
+  const r = role.toLowerCase();
+  if (r.includes('security')) return 'security';
+  if (r.includes('performance')) return 'performance';
+  if (r.includes('architecture')) return 'architecture';
+  return '';
+}
+
 export function normalizeAgent(agent) {
   if (agent.round1 || agent.round2) {
     return {
