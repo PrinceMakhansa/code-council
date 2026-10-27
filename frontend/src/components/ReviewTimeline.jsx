@@ -44,6 +44,16 @@ function OpinionCell({ variant, label, data, compareOpinion }) {
         </button>
       )}
 
+      {typeof data?.confidence === 'number' && (
+        <div className="confidence-bar-wrap" title={`Confidence: ${data.confidence}%`}>
+          <div
+            className="confidence-bar"
+            style={{ width: `${Math.max(0, Math.min(100, data.confidence))}%` }}
+          />
+          <span className="confidence-label">{Math.max(0, Math.min(100, data.confidence))}%</span>
+        </div>
+      )}
+
       {revised && (
         <span className="tl-revised">
           <ArrowsClockwise size={10} weight="bold" aria-hidden="true" />

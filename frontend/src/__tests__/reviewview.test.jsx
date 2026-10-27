@@ -146,3 +146,81 @@ describe('ReviewView results', () => {
     expect(alert).toHaveTextContent('Council unavailable');
   });
 });
+
+describe('ReviewTimeline confidence scores', () => {
+  it('renders confidence score bar and label when confidence is present', async () => {
+    const { default: ReviewTimeline } = await vi.importActual('../components/ReviewTimeline');
+    const resultWithConfidence = {
+      verdict: 'APPROVED',
+      summary: 'All checks passed',
+      agents: [
+        {
+          role: 'Security',
+          round1: { status: 'ok', opinion: 'Clean code', confidence: 92 },
+          round2: { status: 'ok', opinion: 'Clean code', confidence: 95 },
+        },
+        {
+          role: 'Performance',
+          confidence: 88,
+          status: 'ok',
+          opinion: 'Fast execution',
+        },
+      ],
+    };
+
+    render(<ReviewTimeline result={resultWithConfidence} />);
+
+    expect(screen.getByText('92%')).toBeInTheDocument();
+    expect(screen.getByText('95%')).toBeInTheDocument();
+    expect(screen.getAllByText('88%')).toHaveLength(2);
+
+    const bars = document.querySelectorAll('.confidence-bar');
+    expect(bars.length).toBe(4);
+    expect(bars[0]).toHaveStyle({ width: '92%' });
+    expect(bars[1]).toHaveStyle({ width: '95%' });
+
+    const wraps = document.querySelectorAll('.confidence-bar-wrap');
+    expect(wraps[0]).toHaveAttribute('title', 'Confidence: 92%');
+  });
+
+  it('omits confidence score bar when confidence is not provided', async () => {
+    const { default: ReviewTimeline } = await vi.importActual('../components/ReviewTimeline');
+    const resultWithoutConfidence = {
+      verdict: 'APPROVED',
+      summary: 'All checks passed',
+      agents: [
+        {
+          role: 'Architecture',
+          round1: { status: 'ok', opinion: 'Clean structure' },
+          round2: { status: 'ok', opinion: 'Clean structure' },
+        },
+      ],
+    };
+
+    const { container } = render(<ReviewTimeline result={resultWithoutConfidence} />);
+    expect(container.querySelector('.confidence-bar-wrap')).toBeNull();
+  });
+
+  it('clamps confidence values between 0% and 100%', async () => {
+    const { default: ReviewTimeline } = await vi.importActual('../components/ReviewTimeline');
+    const resultClamped = {
+      verdict: 'APPROVED',
+      summary: 'All checks passed',
+      agents: [
+        {
+          role: 'Security',
+          round1: { status: 'ok', opinion: 'Sub-zero test', confidence: -20 },
+          round2: { status: 'ok', opinion: 'Over-hundred test', confidence: 150 },
+        },
+      ],
+    };
+
+    render(<ReviewTimeline result={resultClamped} />);
+    expect(screen.getByText('0%')).toBeInTheDocument();
+    expect(screen.getByText('100%')).toBeInTheDocument();
+
+    const bars = document.querySelectorAll('.confidence-bar');
+    expect(bars[0]).toHaveStyle({ width: '0%' });
+    expect(bars[1]).toHaveStyle({ width: '100%' });
+  });
+});
