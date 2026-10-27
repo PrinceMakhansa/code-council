@@ -1,8 +1,18 @@
 import os
 import ast
 import re
+import logging
 from pathlib import Path
-from tree_sitter_language_pack import get_parser
+
+try:
+    from tree_sitter_language_pack import get_parser
+
+    _TREE_SITTER_AVAILABLE = True
+except (ImportError, OSError):  # native lib missing or blocked by OS policy
+    get_parser = None
+    _TREE_SITTER_AVAILABLE = False
+
+log = logging.getLogger(__name__)
 
 LANGUAGE_CONFIG = {
     "python": {
@@ -93,12 +103,68 @@ def _resolve_used_imports(chunk_text: str, import_index: dict[str, str]) -> str:
     return ", ".join(used)
 
 
+def _ast_chunk_python(file_path: str, source_code: str) -> list[dict]:
+    """AST chunking fallback for Python, used when tree-sitter is unavailable.
+
+    Mirrors ``chunk_file``'s tree-sitter output: one chunk per class/function,
+    including nested definitions, with resolved imports.
+    """
+    try:
+        tree = ast.parse(source_code)
+    except SyntaxError:
+        return fallback_chunk(file_path, source_code)
+
+    source_lines = source_code.splitlines()
+    import_index = _python_import_index(source_code)
+    chunks = []
+
+    def walk(node):
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                start_line = child.lineno
+                end_line = getattr(child, "end_lineno", None) or start_line
+                chunk_text = "\n".join(source_lines[start_line - 1:end_line])
+                imports_used = _resolve_used_imports(chunk_text, import_index)
+                chunks.append({
+                    "text": (
+                        f"Resolved imports: {imports_used}\n{chunk_text}"
+                        if imports_used
+                        else chunk_text
+                    ),
+                    "file": file_path,
+                    "start_line": start_line,
+                    "end_line": end_line,
+                    "symbol": child.name,
+                    "language": "python",
+                    "imports": imports_used,
+                })
+            walk(child)
+
+    walk(tree)
+    return chunks
+
+
+def _fallback_chunk_for(file_path: str, language: str, source_code: str) -> list[dict]:
+    """Degrade gracefully when a grammar or the native library is unavailable."""
+    if language == "python":
+        return _ast_chunk_python(file_path, source_code)
+    return fallback_chunk(file_path, source_code)
+
+
 def chunk_file(file_path: str, source_code: str) -> list[dict]:
     language = detect_language(file_path)
     if language is None:
         return fallback_chunk(file_path, source_code)
 
-    parser = get_parser(language)
+    if not _TREE_SITTER_AVAILABLE:
+        return _fallback_chunk_for(file_path, language, source_code)
+
+    try:
+        parser = get_parser(language)
+    except Exception as exc:  # grammar not shipped in the installed pack
+        log.warning("tree-sitter grammar unavailable for %s (%s); using fallback chunking", language, exc)
+        return _fallback_chunk_for(file_path, language, source_code)
+
     tree = parser.parse(bytes(source_code, "utf8"))
     chunk_node_types = LANGUAGE_CONFIG[language]["chunk_node_types"]
 
