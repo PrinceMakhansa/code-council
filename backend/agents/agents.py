@@ -1,3 +1,4 @@
+import concurrent.futures
 import json
 
 from core.retrieval import retrieve
@@ -245,17 +246,20 @@ def run_orchestration(change_description: str, repo_id: str) -> dict:
     context_chunks = retrieve(change_description, repo_id, k=8)
     
     round1_results = {}
-    for role in roles:
-        result = run_single_agent(role, change_description, repo_id, context_chunks)
-        round1_results[role] = result
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(roles)) as executor:
+        futs = {
+            executor.submit(run_single_agent, role, change_description, repo_id, context_chunks): role
+            for role in roles
+        }
+        for fut in concurrent.futures.as_completed(futs):
+            role = futs[fut]
+            round1_results[role] = fut.result()
     
-    round2_results = {}
-    for role in roles:
+    def _run_round2_agent(role: str) -> dict:
         other_opinions = "\n".join(
             f"- {r}: {round1_results[r]['opinion']} (Status: {round1_results[r]['status']}, Risk: {round1_results[r]['risk_level']}, Confidence: {round1_results[r]['confidence']}%)"
             for r in roles if r != role
         )
-        
         agent_config = AGENT_ROLES[role]
         revision_prompt = f"""{agent_config['prompt_template'].format(
             change_description=change_description,
@@ -269,8 +273,7 @@ You may revise your opinion based on their input. Respond with the same JSON for
         
         response = generate_answer(revision_prompt, None)
         result = parse_agent_response(response)
-        
-        round2_results[role] = {
+        return {
             "role": agent_config["name"],
             "status": result["status"],
             "opinion": result["opinion"],
@@ -278,6 +281,16 @@ You may revise your opinion based on their input. Respond with the same JSON for
             "confidence": result["confidence"],
             "revised": result["opinion"] != round1_results[role]["opinion"],
         }
+
+    round2_results = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(roles)) as executor:
+        futs = {
+            executor.submit(_run_round2_agent, role): role
+            for role in roles
+        }
+        for fut in concurrent.futures.as_completed(futs):
+            role = futs[fut]
+            round2_results[role] = fut.result()
     
     final_agents = []
     for role in roles:
