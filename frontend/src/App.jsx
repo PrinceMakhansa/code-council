@@ -22,8 +22,8 @@ function initialTheme() {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('chat');
-  const [repos, setRepos] = useState(['code-council']);
-  const [activeRepo, setActiveRepo] = useState('code-council');
+  const [repos, setRepos] = useState(['itsdangerous', 'flask-e2e']);
+  const [activeRepo, setActiveRepo] = useState('itsdangerous');
   const [healthStatus, setHealthStatus] = useState('checking');
   const [navOpen, setNavOpen] = useState(false);
   const [theme, setTheme] = useState(initialTheme);
@@ -119,3 +119,5 @@ export default function App() {
     </div>
   );
 }
+
+
