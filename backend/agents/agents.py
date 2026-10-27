@@ -78,10 +78,18 @@ def parse_agent_response(response: str | None) -> dict:
         depth += 1
 
     if parsed is not None:
+        status = normalize_status(str(parsed.get("status", "concerned")))
+        risk_level = normalize_risk(str(parsed.get("risk_level", "medium")))
+
+        if risk_level == "high":
+            status = "flagged"
+        elif risk_level == "medium" and status == "approved":
+            status = "concerned"
+
         return {
-            "status": normalize_status(str(parsed.get("status", "concerned"))),
+            "status": status,
             "opinion": str(parsed.get("opinion", "No opinion provided.")),
-            "risk_level": normalize_risk(str(parsed.get("risk_level", "medium"))),
+            "risk_level": risk_level,
         }
 
     return {
@@ -200,6 +208,9 @@ def aggregate_verdict(agents: list[dict]) -> tuple[str, str]:
                 any agent flags medium-risk -> NEEDS CHANGES (with concern)
                 all approve -> APPROVED
     """
+    if not agents:
+        return "NEEDS CHANGES", "No agents reported."
+
     flagged_high = []
     flagged_medium = []
     approved = []
@@ -216,6 +227,8 @@ def aggregate_verdict(agents: list[dict]) -> tuple[str, str]:
                 flagged_high.append(role)
             else:
                 flagged_medium.append(role)
+        elif risk == "high":
+            flagged_high.append(role)
         elif status == "approved":
             approved.append(role)
         else:
@@ -237,10 +250,7 @@ def aggregate_verdict(agents: list[dict]) -> tuple[str, str]:
                   f"Approved by: {', '.join(approved) if approved else 'none'}."
     else:
         verdict = "APPROVED"
-        summary = f"All agents approved. " + \
-                  f"Security: {approved[0] if 'Security' in approved else 'approved'}, " + \
-                  f"Performance: {approved[1] if 'Performance' in approved else 'approved'}, " + \
-                  f"Architecture: {approved[2] if 'Architecture' in approved else 'approved'}."
+        summary = f"All agents approved: {', '.join(approved)}."
     
     return verdict, summary
 
