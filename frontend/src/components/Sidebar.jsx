@@ -2,15 +2,32 @@ import { useState } from 'react';
 import {
   Plus,
   X,
-  Sun,
-  Moon,
   Folder,
   CheckCircle,
   WarningCircle,
 } from '@phosphor-icons/react';
 import { ingestRepository } from '../services/api';
 
-export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy, theme, onSetTheme }) {
+function CouncilMark() {
+  return (
+    <svg
+      className="sidebar-mark"
+      width="26"
+      height="26"
+      viewBox="0 0 26 26"
+      fill="none"
+      aria-hidden="true"
+    >
+      <rect x="0.5" y="0.5" width="25" height="25" rx="6.5" stroke="currentColor" strokeOpacity="0.28" />
+      <circle cx="13" cy="8" r="2.2" fill="currentColor" />
+      <circle cx="7.8" cy="17.2" r="2.2" fill="currentColor" fillOpacity="0.72" />
+      <circle cx="18.2" cy="17.2" r="2.2" fill="currentColor" fillOpacity="0.72" />
+      <path d="M11.6 9.9 9.2 15.2M14.4 9.9l2.4 5.3M9.9 17.2h6.2" stroke="currentColor" strokeOpacity="0.45" strokeWidth="1" />
+    </svg>
+  );
+}
+
+export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy }) {
   const [adding, setAdding] = useState(false);
   const [sourceType, setSourceType] = useState('github');
   const [inputPath, setInputPath] = useState('');
@@ -52,12 +69,12 @@ export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy, th
   };
 
   return (
-    <aside className="sidebar">
+    <aside className="sidebar" aria-label="Workspace navigation">
       <div className="sidebar-brand">
-        <div className="sidebar-mark" aria-hidden="true">CC</div>
+        <CouncilMark />
         <div>
           <span className="sidebar-logo-text">CodeCouncil</span>
-          <span className="sidebar-logo-sub">AI Codebase Intelligence</span>
+          <span className="sidebar-logo-sub">AI codebase intelligence</span>
         </div>
       </div>
 
@@ -80,14 +97,14 @@ export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy, th
         {!adding && (
           <button type="button" className="add-repo-btn" onClick={() => setAdding(true)}>
             <Plus size={13} weight="bold" />
-            Index Repository
+            Index repository
           </button>
         )}
 
         {adding && (
           <form className="add-repo-form" onSubmit={handleIngest}>
             <div className="add-repo-form-inner">
-              <div className="add-repo-tabs" role="tablist">
+              <div className="add-repo-tabs" role="tablist" aria-label="Repository source">
                 <button
                   type="button"
                   role="tab"
@@ -104,13 +121,13 @@ export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy, th
                   className={`add-repo-tab${sourceType === 'local' ? ' active' : ''}`}
                   onClick={() => setSourceType('local')}
                 >
-                  Local Path
+                  Local path
                 </button>
               </div>
 
               <div className="field">
                 <label htmlFor="repo-path">
-                  {sourceType === 'github' ? 'Git Remote URL' : 'Local Directory Path'}
+                  {sourceType === 'github' ? 'Git remote URL' : 'Local directory path'}
                 </label>
                 <input
                   id="repo-path"
@@ -126,21 +143,23 @@ export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy, th
               </div>
 
               <div className="field">
-                <label htmlFor="repo-id">Repository Identifier (optional)</label>
+                <label htmlFor="repo-id">Repository identifier (optional)</label>
                 <input
                   id="repo-id"
                   type="text"
                   value={repoId}
                   onChange={(e) => setRepoId(e.target.value)}
-                  placeholder="Auto-derived from path"
+                  placeholder="Derived from the path"
                   disabled={loading}
                 />
               </div>
 
               {feedback && (
                 <div className={`inline-msg ${feedback.type}`} role="status">
-                  {feedback.type === 'ok' ? <CheckCircle size={13} style={{ display: 'inline', marginRight: '4px' }} /> : <WarningCircle size={13} style={{ display: 'inline', marginRight: '4px' }} />}
-                  {feedback.msg}
+                  {feedback.type === 'ok'
+                    ? <CheckCircle size={13} aria-hidden="true" />
+                    : <WarningCircle size={13} aria-hidden="true" />}
+                  <span>{feedback.msg}</span>
                 </div>
               )}
 
@@ -150,7 +169,7 @@ export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy, th
                   className="btn-primary btn-fill"
                   disabled={loading || !inputPath.trim()}
                 >
-                  {loading ? (sourceType === 'github' ? 'Cloning & Indexing...' : 'Indexing...') : 'Ingest'}
+                  {loading ? (sourceType === 'github' ? 'Cloning and indexing' : 'Indexing') : 'Ingest'}
                 </button>
                 <button
                   type="button"
@@ -170,27 +189,7 @@ export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy, th
       <div className="sidebar-footer">
         <div className="status-pill">
           <span className={`status-dot${isHealthy ? ' on' : ''}`} aria-hidden="true" />
-          <span>{isHealthy ? 'Backend Connected' : 'Backend Offline'}</span>
-        </div>
-        <div className="theme-switch" role="group" aria-label="Color theme">
-          <button
-            type="button"
-            className={`theme-opt${theme === 'light' ? ' active' : ''}`}
-            onClick={() => onSetTheme('light')}
-            aria-pressed={theme === 'light'}
-          >
-            <Sun size={12} weight="regular" />
-            Light
-          </button>
-          <button
-            type="button"
-            className={`theme-opt${theme === 'dark' ? ' active' : ''}`}
-            onClick={() => onSetTheme('dark')}
-            aria-pressed={theme === 'dark'}
-          >
-            <Moon size={12} weight="regular" />
-            Dark
-          </button>
+          <span>{isHealthy ? 'Backend connected' : 'Backend offline'}</span>
         </div>
       </div>
     </aside>

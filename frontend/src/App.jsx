@@ -1,11 +1,12 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import ChatView from './components/ChatView';
 import ReviewView from './components/ReviewView';
 import SkipLink from './components/SkipLink';
 import { checkHealth } from './services/api';
-import { gsap, useGSAP } from './lib/gsapSetup';
+
+const THEME_COLOR = { dark: '#0b1220', light: '#f8fafc' };
 
 function initialTheme() {
   try {
@@ -24,13 +25,16 @@ export default function App() {
   const [isHealthy, setIsHealthy] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [theme, setTheme] = useState(initialTheme);
-  const shellRef = useRef(null);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('cc_theme', theme);
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'dark' ? '#09090b' : '#fafafa');
+    try {
+      localStorage.setItem('cc_theme', theme);
+    } catch {
+      /* storage blocked */
+    }
+    const meta = document.getElementById('theme-color-meta');
+    if (meta) meta.setAttribute('content', THEME_COLOR[theme]);
   }, [theme]);
 
   useEffect(() => {
@@ -47,15 +51,14 @@ export default function App() {
     };
   }, []);
 
-  useGSAP(() => {
-    const mm = gsap.matchMedia();
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
-      const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
-      tl.from('.sidebar', { x: -16, autoAlpha: 0, duration: 0.35 })
-        .from('.main-area', { autoAlpha: 0, duration: 0.3 }, '-=0.15');
-    });
-    return () => mm.revert();
-  }, { scope: shellRef });
+  useEffect(() => {
+    if (!navOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setNavOpen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [navOpen]);
 
   const handleSelectRepo = (id) => {
     setActiveRepo(id);
@@ -63,13 +66,16 @@ export default function App() {
     setNavOpen(false);
   };
 
+  const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
+
   return (
-    <div ref={shellRef} className={`app-shell${navOpen ? ' nav-open' : ''}`}>
+    <div className={`app-shell${navOpen ? ' nav-open' : ''}`}>
       <SkipLink />
       <button
         type="button"
         className="nav-scrim"
         aria-label="Close navigation"
+        tabIndex={navOpen ? 0 : -1}
         onClick={() => setNavOpen(false)}
       />
       <Sidebar
@@ -77,8 +83,6 @@ export default function App() {
         activeRepo={activeRepo}
         onSelectRepo={handleSelectRepo}
         isHealthy={isHealthy}
-        theme={theme}
-        onSetTheme={setTheme}
       />
       <div className="main-area" id="main-content" tabIndex={-1}>
         <Header
@@ -86,6 +90,8 @@ export default function App() {
           setActiveTab={setActiveTab}
           activeRepo={activeRepo}
           onMenu={() => setNavOpen(true)}
+          theme={theme}
+          onToggleTheme={toggleTheme}
         />
         {activeTab === 'chat'
           ? <ChatView activeRepo={activeRepo} />

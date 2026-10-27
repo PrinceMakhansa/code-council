@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { ArrowsClockwise, SealCheck, Wrench, CaretDown } from '@phosphor-icons/react';
-import { ROLE_META, FALLBACK_ICON, normalizeAgent, statusClass } from '../lib/reviewHelpers';
+import { ArrowsClockwise, CaretDown } from '@phosphor-icons/react';
+import { ROLE_META, FALLBACK_ICON, normalizeAgent, roleTone, statusClass } from '../lib/reviewHelpers';
 
 const CLAMP_LIMIT = 180;
 
@@ -46,8 +46,8 @@ function OpinionCell({ variant, label, data, compareOpinion }) {
 
       {revised && (
         <span className="tl-revised">
-          <ArrowsClockwise size={10} weight="bold" />
-          revised
+          <ArrowsClockwise size={10} weight="bold" aria-hidden="true" />
+          Revised
         </span>
       )}
     </div>
@@ -56,50 +56,39 @@ function OpinionCell({ variant, label, data, compareOpinion }) {
 
 function Lane({ agent }) {
   const { Icon } = ROLE_META[agent.role] || { Icon: FALLBACK_ICON };
+  const tone = roleTone(agent.role);
 
   return (
     <article className="tl-lane">
       <div className="tl-agent">
-        <span className="tl-agent-icon" aria-hidden="true">
-          <Icon size={14} weight="bold" />
+        <span className={`tl-agent-icon ${tone}`} aria-hidden="true">
+          <Icon size={15} weight="bold" />
         </span>
         <span className="tl-agent-name">{agent.role}</span>
       </div>
 
-      <OpinionCell variant="r1" label="Round 1 · Initial" data={agent.round1} />
+      <div className="tl-rounds">
+        <OpinionCell variant="r1" label="Round 1 · initial" data={agent.round1} />
 
-      <OpinionCell
-        variant="r2"
-        label="Round 2 · Revision"
-        data={agent.round2}
-        compareOpinion={agent.round1?.opinion}
-      />
+        <OpinionCell
+          variant="r2"
+          label="Round 2 · revision"
+          data={agent.round2}
+          compareOpinion={agent.round1?.opinion}
+        />
+      </div>
     </article>
   );
 }
 
 export default function ReviewTimeline({ result }) {
   const lanes = (result.agents || []).map(normalizeAgent);
-  const approved = result.verdict === 'APPROVED';
-  const VerdictIcon = approved ? SealCheck : Wrench;
 
   return (
-    <div
-      className={`tl-board${approved ? ' approved' : ' needs-changes'}`}
-      aria-label="Agent review timeline"
-    >
+    <div className="tl-board" aria-label="Agent review timeline">
       {lanes.map((agent, i) => (
         <Lane key={`${agent.role}-${i}`} agent={agent} />
       ))}
-
-      <div
-        className="tl-verdict"
-        style={{ gridRow: `1 / span ${Math.max(lanes.length, 1)}` }}
-      >
-        <span className="tl-verdict-tag">Final Verdict</span>
-        <VerdictIcon size={20} weight="duotone" aria-hidden="true" />
-        <span className="tl-verdict-value">{result.verdict}</span>
-      </div>
     </div>
   );
 }
