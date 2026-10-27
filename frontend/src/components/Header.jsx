@@ -1,14 +1,23 @@
-import { ChatCircleText, Scales, List } from '@phosphor-icons/react';
+import { ChatCircleText, Scales, List, Sun, Moon } from '@phosphor-icons/react';
 
 const TABS = [
   { id: 'chat', label: 'Q&A Chat', Icon: ChatCircleText },
   { id: 'review', label: 'Council Review', Icon: Scales },
 ];
 
-export default function Header({ activeTab, setActiveTab, activeRepo, onMenu }) {
+export default function Header({
+  activeTab,
+  setActiveTab,
+  activeRepo,
+  onMenu,
+  theme,
+  onToggleTheme,
+}) {
+  const nextTheme = theme === 'dark' ? 'light' : 'dark';
+
   return (
     <header className="topbar">
-      <button type="button" className="menu-btn" onClick={onMenu} aria-label="Toggle navigation">
+      <button type="button" className="menu-btn" onClick={onMenu} aria-label="Open navigation">
         <List size={15} weight="bold" />
       </button>
 
@@ -27,8 +36,20 @@ export default function Header({ activeTab, setActiveTab, activeRepo, onMenu }) 
         ))}
       </nav>
 
-      <div className="topbar-meta" title={`Active Repository: ${activeRepo || 'None'}`}>
-        repo: {activeRepo || 'none'}
+      <div className="topbar-right">
+        <div className="topbar-meta" title={`Active repository: ${activeRepo || 'none'}`}>
+          <span className="topbar-meta-label">repo</span>
+          <span className="topbar-meta-name">{activeRepo || 'none'}</span>
+        </div>
+        <button
+          type="button"
+          className="theme-btn"
+          onClick={onToggleTheme}
+          aria-label={`Switch to ${nextTheme} theme`}
+          title={`Switch to ${nextTheme} theme`}
+        >
+          {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+        </button>
       </div>
     </header>
   );

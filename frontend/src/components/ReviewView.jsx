@@ -1,9 +1,15 @@
 import { useState, useRef } from 'react';
-import { Play, WarningCircle } from '@phosphor-icons/react';
+import { Play, WarningCircle, ArrowUpRight } from '@phosphor-icons/react';
 import { requestReview } from '../services/api';
 import { ROLE_META } from '../lib/reviewHelpers';
 import ReviewTimeline from './ReviewTimeline';
 import { gsap, useGSAP } from '../lib/gsapSetup';
+
+const EXAMPLES = [
+  'Add GitHub URL cloning through subprocess in the ingestion layer.',
+  'Cache embeddings in memory across requests to cut latency.',
+  'Return raw exception messages from /ask to the client.',
+];
 
 export default function ReviewView({ activeRepo }) {
   const [desc, setDesc] = useState('');
@@ -12,6 +18,7 @@ export default function ReviewView({ activeRepo }) {
   const [result, setResult] = useState(null);
   const areaRef = useRef(null);
   const resultRef = useRef(null);
+  const textareaRef = useRef(null);
 
   useGSAP(() => {
     if (!result) return;
@@ -20,11 +27,10 @@ export default function ReviewView({ activeRepo }) {
       const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
       tl.from('.verdict-banner', { y: 12, autoAlpha: 0, duration: 0.35 })
         .from(
-          '.tl-agent, .tl-cell',
-          { y: 10, autoAlpha: 0, duration: 0.3, stagger: 0.05 },
+          '.tl-lane',
+          { y: 10, autoAlpha: 0, duration: 0.3, stagger: 0.06 },
           '-=0.15'
-        )
-        .from('.tl-verdict', { scale: 0.92, autoAlpha: 0, duration: 0.3 }, '-=0.1');
+        );
     });
     return () => mm.revert();
   }, { scope: resultRef, dependencies: [result] });
@@ -51,87 +57,137 @@ export default function ReviewView({ activeRepo }) {
     }
   };
 
+  const applyExample = (text) => {
+    setDesc(text);
+    textareaRef.current?.focus();
+  };
+
+  const approved = result?.verdict === 'APPROVED';
+
   return (
-    <div className="review-area" ref={areaRef} aria-busy={loading}>
-      <p className="review-sub">
-        Submit a proposed code change or pull request description. Three specialized agents
-        (Security, Performance, Architecture) will analyze it against <strong>{activeRepo || 'no repository'}</strong>.
-      </p>
-
-      <form className="review-form" onSubmit={handleReview}>
-        <div className="review-form-inner">
-          <div className="field">
-            <label htmlFor="change-desc">Change Description / Diff summary</label>
-            <textarea
-              id="change-desc"
-              value={desc}
-              onChange={(e) => setDesc(e.target.value)}
-              placeholder="e.g. Adding GitHub URL cloning with subprocess in the ingestion layer."
-              disabled={loading || !activeRepo}
-            />
-          </div>
-          <div className="review-form-footer">
-            <span className="review-meta">Target: {activeRepo || 'None selected'}</span>
-            <button
-              type="submit"
-              className="btn-primary"
-              disabled={loading || !desc.trim() || !activeRepo}
-            >
-              <Play size={12} weight="fill" />
-              {loading ? 'Evaluating...' : 'Run Review'}
-            </button>
-          </div>
+    <div className="view-pane">
+      <header className="view-head">
+        <div className="view-head-inner wide">
+          <h1 className="view-title">Council review</h1>
+          <p className="view-sub">
+            Three agents read the change, revise after seeing each other, then issue one verdict
+            against <strong>{activeRepo || 'no repository'}</strong>.
+          </p>
         </div>
-      </form>
+      </header>
 
-      {error && (
-        <div className="inline-msg err" role="alert" style={{ marginBottom: '16px' }}>
-          <WarningCircle size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: '6px' }} />
-          {error}
-        </div>
-      )}
-
-      {loading && (
-        <div className="agents-bento skeleton-bento" aria-label="Review in progress">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="skel-card">
-              <div className="skel-line" style={{ width: '30%' }} />
-              <div className="skel-line" />
-              <div className="skel-line short" />
+      <div className="review-area" ref={areaRef} aria-busy={loading}>
+        <form className="review-form" onSubmit={handleReview}>
+          <div className="review-form-inner">
+            <div className="field">
+              <label htmlFor="change-desc">Change description or diff summary</label>
+              <textarea
+                id="change-desc"
+                ref={textareaRef}
+                value={desc}
+                onChange={(e) => setDesc(e.target.value)}
+                placeholder="e.g. Adding GitHub URL cloning with subprocess in the ingestion layer."
+                disabled={loading || !activeRepo}
+              />
             </div>
-          ))}
-        </div>
-      )}
+            <div className="review-form-footer">
+              <span className="review-meta">Target: {activeRepo || 'none selected'}</span>
+              <button
+                type="submit"
+                className="btn-primary"
+                disabled={loading || !desc.trim() || !activeRepo}
+              >
+                <Play size={12} weight="fill" aria-hidden="true" />
+                {loading ? 'Evaluating' : 'Run review'}
+              </button>
+            </div>
+          </div>
+        </form>
 
-      {!loading && !result && !error && (
-        <div className="review-empty">
-          {Object.entries(ROLE_META).map(([name, { Icon, desc: roleDesc }]) => (
-            <div key={name} className="role-row">
-              <div className="role-icon" aria-hidden="true">
-                <Icon size={14} weight="bold" />
+        {error && (
+          <div className="inline-msg err" role="alert">
+            <WarningCircle size={14} aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {loading && (
+          <div className="agents-bento skeleton-bento" aria-label="Review in progress">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="skel-card">
+                <div className="skel-line" style={{ width: '30%' }} />
+                <div className="skel-line" />
+                <div className="skel-line short" />
               </div>
-              <div>
-                <div className="role-name">{name} Agent</div>
-                <p className="role-copy">{roleDesc}</p>
+            ))}
+          </div>
+        )}
+
+        {!loading && !result && !error && (
+          <div className="review-empty">
+            <div className="review-empty-main">
+              <h2 className="empty-title">What the council checks</h2>
+              <p className="empty-sub">
+                Each agent reads the change against the indexed repo. Round two revises the first
+                opinion after seeing the others.
+              </p>
+
+              <div className="role-list">
+                {Object.entries(ROLE_META).map(([name, { Icon, desc: roleDesc }]) => (
+                  <div key={name} className="role-row">
+                    <span className={`role-icon ${name.toLowerCase()}`} aria-hidden="true">
+                      <Icon size={16} weight="bold" />
+                    </span>
+                    <div>
+                      <div className="role-name">{name} agent</div>
+                      <p className="role-copy">{roleDesc}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="prompt-block">
+                <p className="prompt-label">Try an example</p>
+                <ul className="prompt-list">
+                  {EXAMPLES.map((ex) => (
+                    <li key={ex}>
+                      <button type="button" className="prompt-chip" onClick={() => applyExample(ex)}>
+                        <span>{ex}</span>
+                        <ArrowUpRight size={13} weight="bold" aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
-          ))}
-        </div>
-      )}
 
-      {result && (
-        <div ref={resultRef}>
-          <div className="verdict-banner">
-            <div className="verdict-tag">Council Verdict</div>
-            <div className={`verdict-title ${result.verdict === 'APPROVED' ? 'approved' : 'needs-changes'}`}>
-              {result.verdict}
-            </div>
-            {result.summary && <p className="verdict-summary">{result.summary}</p>}
+            <figure className="empty-visual" aria-hidden="true">
+              <img src="/empty-review.png" alt="" />
+            </figure>
           </div>
+        )}
 
-          <ReviewTimeline result={result} />
-        </div>
-      )}
+        {result && (
+          <div ref={resultRef}>
+            <div className={`verdict-banner ${approved ? 'approved' : 'needs-changes'}`}>
+              <div className="verdict-tag">Council verdict</div>
+              <div className={`verdict-title ${approved ? 'approved' : 'needs-changes'}`}>
+                {result.verdict}
+              </div>
+              {result.summary && <p className="verdict-summary">{result.summary}</p>}
+              <p className="verdict-meta">
+                <span>{result.agents?.length ?? 0} agents</span>
+                <span aria-hidden="true">·</span>
+                <span>2 rounds</span>
+                <span aria-hidden="true">·</span>
+                <span className="verdict-repo">{activeRepo}</span>
+              </p>
+            </div>
+
+            <ReviewTimeline result={result} />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
