@@ -8,6 +8,7 @@ import {
   ArrowUpRight,
 } from '@phosphor-icons/react';
 import { askQuestion } from '../services/api';
+import Markdown from './Markdown';
 import { useGSAP } from '../lib/gsapSetup';
 
 const SUGGESTIONS = [
@@ -127,7 +128,11 @@ export default function ChatView({ activeRepo }) {
                 {msg.isError && (
                   <WarningCircle size={14} className="msg-error-icon" aria-hidden="true" />
                 )}
-                {msg.content}
+                {msg.role === 'assistant' && !msg.isError ? (
+                  <Markdown>{msg.content}</Markdown>
+                ) : (
+                  msg.content
+                )}
 
                 {msg.citations && msg.citations.length > 0 && (
                   <div className="citations-block">
