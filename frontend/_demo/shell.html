@@ -1,0 +1,1337 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CodeCouncil — Shell Demo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    /* ============================================================
+       CodeCouncil — Shell Demo
+       Static mock. Not loaded by the real app.
+       ============================================================ */
+
+    :root {
+      --bg: #F7F4EE;
+      --surface: #FBF8F2;
+      --text: #14130F;
+      --text-muted: #5A574E;
+      --border: rgba(20, 19, 15, 0.08);
+      --border-strong: rgba(20, 19, 15, 0.16);
+      --hover: rgba(20, 19, 15, 0.04);
+      --clay: #B5654A;
+      --clay-soft: rgba(181, 101, 74, 0.14);
+      --sage: #6F7F65;
+      --error: #A24B3A;
+
+      --font-display: "Fraunces", Georgia, serif;
+      --font-ui: "Inter", system-ui, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+      color-scheme: light;
+    }
+
+    [data-theme="dark"] {
+      --bg: #14130F;
+      --surface: #1C1A14;
+      --text: #F2EFE7;
+      --text-muted: #8A857A;
+      --border: rgba(242, 239, 231, 0.08);
+      --border-strong: rgba(242, 239, 231, 0.18);
+      --hover: rgba(242, 239, 231, 0.04);
+      --clay: #D08568;
+      --clay-soft: rgba(208, 133, 104, 0.16);
+      --sage: #97A88C;
+      --error: #C46A57;
+      color-scheme: dark;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-ui);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+
+    button { font-family: inherit; font-size: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+    a { color: inherit; text-decoration: none; }
+    code { font-family: var(--font-mono); }
+
+    /* ============================================================
+       APP LAYOUT
+       ============================================================ */
+
+    .app {
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      grid-template-rows: auto 1fr;
+      min-height: 100vh;
+    }
+
+    /* ---------- Topbar ---------- */
+    .topbar {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      padding: 16px 32px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg);
+    }
+    .menu-btn {
+      width: 28px; height: 28px;
+      display: grid; place-items: center;
+      color: var(--text-muted);
+      transition: color 120ms ease-out;
+    }
+    .menu-btn:hover { color: var(--text); }
+    .wordmark {
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 20px;
+      letter-spacing: -0.01em;
+      color: var(--text);
+    }
+    .topbar-divider { width: 1px; height: 20px; background: var(--border); }
+    .tab-switcher { display: flex; gap: 24px; flex: 1; }
+    .tab {
+      position: relative;
+      padding: 6px 0;
+      font-size: 13px;
+      color: var(--text-muted);
+      transition: color 200ms ease-out;
+    }
+    .tab::after {
+      content: "";
+      position: absolute;
+      left: 0; right: 0; bottom: -1px;
+      height: 1px;
+      opacity: 0.4;
+      background-image: linear-gradient(to right, var(--text-muted) 33%, transparent 33%);
+      background-size: 4px 1px;
+      background-repeat: repeat-x;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.is-active { color: var(--text); font-weight: 500; }
+    .tab.is-active::after {
+      background: var(--clay);
+      background-image: none;
+      height: 2px;
+      opacity: 1;
+    }
+    .topbar-meta {
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .topbar-meta .repo-name {
+      font-family: var(--font-mono);
+      color: var(--text);
+      font-size: 11px;
+    }
+    .theme-toggle {
+      display: flex; gap: 2px;
+      font-size: 13px;
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 2px;
+    }
+    .theme-toggle button {
+      width: 26px; height: 22px;
+      border-radius: 999px;
+      color: inherit;
+      display: grid; place-items: center;
+      transition: background 120ms ease-out, color 120ms ease-out;
+    }
+    .theme-toggle button.is-active {
+      background: var(--clay-soft);
+      color: var(--clay);
+    }
+    .theme-toggle button:hover:not(.is-active) { color: var(--text); }
+
+    /* ---------- Sidebar ---------- */
+    .sidebar {
+      border-right: 1px solid var(--border);
+      padding: 28px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      min-height: calc(100vh - 65px);
+    }
+    .brand-name {
+      font-family: var(--font-display);
+      font-weight: 600;
+      font-size: 22px;
+      letter-spacing: -0.01em;
+      line-height: 1.1;
+    }
+    .brand-sub {
+      margin-top: 6px;
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .brand-divider { margin-top: 24px; height: 1px; background: var(--border); }
+    .section-label {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+    .repos { display: flex; flex-direction: column; gap: 2px; }
+    .repo-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 10px 8px 12px;
+      border-radius: 2px;
+      font-size: 13px;
+      color: var(--text);
+      position: relative;
+      transition: background 120ms ease-out;
+      text-align: left;
+      width: 100%;
+    }
+    .repo-item:hover { background: var(--hover); }
+    .repo-item .repo-name {
+      flex: 1;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .repo-item.is-active { font-weight: 600; }
+    .repo-item.is-active::before {
+      content: "";
+      position: absolute;
+      left: 0; top: 6px; bottom: 6px;
+      width: 2px;
+      background: var(--clay);
+    }
+    .repo-item .icon { width: 14px; height: 14px; color: var(--text-muted); flex-shrink: 0; }
+    .repo-item.is-active .icon { color: var(--clay); }
+    .add-repo-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      margin-top: 12px;
+      padding: 6px 0;
+      font-size: 12px;
+      color: var(--text-muted);
+      letter-spacing: 0.02em;
+      transition: color 120ms ease-out;
+    }
+    .add-repo-btn:hover { color: var(--text); }
+    .add-repo-btn .plus { font-size: 14px; line-height: 1; }
+
+    /* Ingest form (inline) */
+    .add-repo-form {
+      margin-top: 12px;
+      padding: 16px 0 0;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .add-repo-form .form-close {
+      align-self: flex-end;
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .add-repo-tabs { display: flex; gap: 12px; font-size: 12px; color: var(--text-muted); }
+    .add-repo-tabs .sep { color: var(--border-strong); }
+    .add-repo-tabs .tab-link {
+      letter-spacing: 0.02em;
+      padding-bottom: 2px;
+      border-bottom: 1px solid transparent;
+    }
+    .add-repo-tabs .tab-link.is-active { color: var(--text); border-bottom-color: var(--clay); }
+    .add-repo-form .field-label {
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .add-repo-form .input { font-family: var(--font-mono); font-size: 12px; }
+    .add-repo-form .submit-btn {
+      width: 100%;
+      background: var(--clay);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      padding: 9px 12px;
+      border-radius: 999px;
+      transition: filter 120ms ease-out;
+    }
+    .add-repo-form .submit-btn:hover { filter: brightness(1.05); }
+    .add-repo-form .submit-btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+    .form-feedback { font-size: 12px; color: var(--sage); }
+    .form-error { font-size: 12px; color: var(--error); }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      display: flex; align-items: center; gap: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .health-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--sage); }
+    .health-dot.is-down { background: var(--error); }
+
+    /* ============================================================
+       MAIN · ASK VIEW
+       ============================================================ */
+
+    .main {
+      padding: 40px 48px;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .view-pane {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 24px;
+      min-height: 0;
+    }
+    .chat-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      overflow-y: auto;
+      padding: 8px 4px 24px;
+    }
+
+    .empty-state {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      max-width: 640px;
+      padding: 48px 0;
+    }
+    .empty-title {
+      font-family: var(--font-display);
+      font-weight: 500;
+      font-size: 40px;
+      letter-spacing: -0.015em;
+      color: var(--text);
+      margin: 0 0 14px;
+    }
+    .empty-sub {
+      font-size: 15px;
+      color: var(--text-muted);
+      line-height: 1.6;
+      max-width: 540px;
+      margin: 0;
+    }
+    .suggest-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 24px; }
+    .chip {
+      font-size: 12px;
+      padding: 6px 12px;
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      color: var(--text-muted);
+      transition: color 120ms ease-out, border-color 120ms ease-out;
+    }
+    .chip:hover { color: var(--text); border-color: var(--text-muted); }
+
+    /* Messages */
+    .msg-row { display: flex; flex-direction: column; gap: 6px; }
+    .msg-label {
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .msg-bubble {
+      max-width: 720px;
+      padding: 14px 18px;
+      border-radius: 4px;
+      font-size: 14px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+    }
+    .msg-bubble.user {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      align-self: flex-start;
+    }
+    .msg-bubble.assistant {
+      background: transparent;
+      border: 1px solid var(--border);
+      border-left: 2px solid var(--clay);
+    }
+    .msg-bubble.assistant.error {
+      border-left-color: var(--error);
+    }
+
+    .citations { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; }
+    .citations-label {
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .citation {
+      display: inline-flex; align-items: center; gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 4px 0;
+    }
+    .citation .file { color: var(--text); }
+    .citation .lines { color: var(--text-muted); }
+
+    .msg-actions { display: flex; gap: 8px; margin-top: 10px; }
+    .msg-action-btn {
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      transition: color 120ms ease-out, border-color 120ms ease-out;
+    }
+    .msg-action-btn:hover { color: var(--text); border-color: var(--border-strong); }
+
+    .typing {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-style: italic;
+    }
+    .typing .dots { display: inline-flex; gap: 2px; }
+    .typing .dots span {
+      width: 4px; height: 4px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      animation: blink 1.2s infinite;
+    }
+    .typing .dots span:nth-child(2) { animation-delay: 0.2s; }
+    .typing .dots span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes blink {
+      0%, 80%, 100% { opacity: 0.3; }
+      40% { opacity: 1; }
+    }
+
+    /* Chat input */
+    .chat-input {
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .chat-input .input {
+      font-family: var(--font-ui);
+      font-size: 14px;
+      padding: 10px 0;
+    }
+    .input {
+      width: 100%;
+      border: 0;
+      border-bottom: 1px solid var(--border-strong);
+      background: transparent;
+      padding: 6px 0;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 120ms ease-out;
+      caret-color: var(--clay);
+    }
+    .input:focus { border-bottom-color: var(--clay); }
+    .input::placeholder { color: var(--text-muted); opacity: 0.6; }
+
+    .chat-input-footer {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; color: var(--text-muted);
+    }
+    .send-btn {
+      background: var(--clay);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 7px 14px;
+      border-radius: 999px;
+      transition: filter 120ms ease-out;
+    }
+    .send-btn:hover { filter: brightness(1.05); }
+    .send-btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+
+    /* ============================================================
+       MAIN · REVIEW VIEW
+       ============================================================ */
+
+    .view-pane.is-hidden { display: none; }
+
+    .review-area {
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 8px 4px 24px;
+    }
+    .review-sub {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.6;
+      max-width: 720px;
+      margin: 0;
+    }
+    .review-sub strong { color: var(--text); font-weight: 500; }
+
+    .review-form {
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 20px;
+      background: var(--surface);
+    }
+    .review-form-inner { display: flex; flex-direction: column; gap: 14px; }
+    .review-form .field-label {
+      color: var(--text);
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      text-transform: none;
+    }
+    .review-form .textarea {
+      width: 100%;
+      border: 0;
+      border-bottom: 1px solid var(--border-strong);
+      background: transparent;
+      padding: 6px 0;
+      font-family: var(--font-ui);
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--text);
+      outline: none;
+      min-height: 110px;
+      resize: none;
+      caret-color: var(--clay);
+    }
+    .review-form .textarea:focus { border-bottom-color: var(--clay); }
+    .review-form .textarea::placeholder { color: var(--text-muted); opacity: 0.6; }
+    .review-form-footer { display: flex; justify-content: space-between; align-items: center; }
+    .review-meta { font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
+    .btn-primary {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--clay);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      padding: 8px 16px;
+      border-radius: 999px;
+      transition: filter 120ms ease-out;
+    }
+    .btn-primary:hover { filter: brightness(1.05); }
+    .btn-primary[disabled] { opacity: 0.5; cursor: not-allowed; }
+
+    /* Verdict */
+    .verdict-banner {
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--clay);
+      border-radius: 4px;
+      padding: 20px 24px;
+      display: flex; flex-direction: column; gap: 10px;
+      background: var(--surface);
+    }
+    .verdict-banner.is-approve { border-left-color: var(--sage); }
+    .verdict-banner.is-warn { border-left-color: var(--gold); }
+    .verdict-banner.is-reject { border-left-color: var(--error); }
+    [data-theme="dark"] .verdict-banner.is-warn { border-left-color: var(--gold); }
+    .verdict-row { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+    .verdict-label {
+      font-family: var(--font-display);
+      font-weight: 500;
+      font-size: 24px;
+      letter-spacing: -0.01em;
+    }
+    .verdict-meta { font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
+    .verdict-summary { font-size: 13px; color: var(--text); line-height: 1.6; max-width: 720px; margin: 0; }
+    .verdict-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+    .pill {
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--hover);
+      color: var(--text-muted);
+    }
+
+    /* Timeline */
+    .timeline { display: flex; flex-direction: column; gap: 16px; }
+    .tl-agent {
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 16px 20px;
+      background: var(--surface);
+    }
+    .tl-agent-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .tl-agent-name {
+      font-size: 11px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .tl-agent-name strong { color: var(--text); font-weight: 600; }
+    .tl-rounds { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .tl-cell {
+      border-left: 1px solid var(--border);
+      padding: 4px 0 4px 14px;
+      position: relative;
+    }
+    .tl-cell-top {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    .tl-round-label {
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .tl-cell-badges { display: flex; align-items: center; gap: 8px; }
+    .agent-status {
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .agent-status.is-ok { color: var(--sage); }
+    .agent-status.is-warn { color: var(--gold); }
+    .agent-status.is-err { color: var(--error); }
+    [data-theme="dark"] .agent-status.is-warn { color: var(--gold); }
+    .tl-opinion {
+      font-size: 13px;
+      color: var(--text);
+      line-height: 1.55;
+      margin: 0;
+    }
+    .tl-revised {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-top: 6px;
+    }
+    [data-theme="dark"] .tl-revised { color: var(--gold); }
+    .risk-badge {
+      display: inline-flex; align-items: center;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1px solid currentColor;
+    }
+    .risk-low { color: var(--sage); }
+    .risk-med { color: var(--gold); }
+    .risk-high { color: var(--error); }
+    [data-palette="terracotta"] {
+      --clay: #B5654A;          --clay-soft: rgba(181, 101, 74, 0.14);
+      --sage: #6F7F65;          --sage-soft: rgba(111, 127, 101, 0.14);
+      --gold: #B8924A;
+      --error: #A24B3A;         --error-soft: rgba(162, 75, 58, 0.12);
+    }
+    [data-palette="slate"] {
+      --clay: #4A6B8A;          --clay-soft: rgba(74, 107, 138, 0.14);
+      --sage: #5C8A87;          --sage-soft: rgba(92, 138, 135, 0.14);
+      --gold: #B8924A;
+      --error: #A24B3A;         --error-soft: rgba(162, 75, 58, 0.12);
+    }
+    [data-palette="slate-dark"] {
+      --bg: #0B1215;
+      --surface: #141C20;
+      --text: #E8E6E0;
+      --text-muted: #8A857A;
+      --border: rgba(232, 230, 224, 0.08);
+      --border-strong: rgba(232, 230, 224, 0.18);
+      --hover: rgba(232, 230, 224, 0.04);
+      --clay: #6B8FB0;          --clay-soft: rgba(107, 143, 176, 0.18);
+      --sage: #7AAAA6;          --sage-soft: rgba(122, 170, 166, 0.16);
+      --gold: #C9A24F;
+      --error: #C46A57;         --error-soft: rgba(196, 106, 87, 0.16);
+      color-scheme: dark;
+    }
+    [data-palette="graphite"] {
+      --clay: #3A3A3A;          --clay-soft: rgba(58, 58, 58, 0.14);
+      --sage: #6F7F65;          --sage-soft: rgba(111, 127, 101, 0.14);
+      --gold: #C49A3D;
+      --error: #A24B3A;         --error-soft: rgba(162, 75, 58, 0.12);
+    }
+    [data-theme="dark"][data-palette="terracotta"] {
+      --clay: #D08568;          --clay-soft: rgba(208, 133, 104, 0.16);
+      --sage: #97A88C;
+      --gold: #D4B07A;
+      --error: #C46A57;
+    }
+    [data-theme="dark"][data-palette="slate"] {
+      --clay: #7AA0C2;          --clay-soft: rgba(122, 160, 194, 0.16);
+      --sage: #8FB8B5;
+      --gold: #D4B07A;
+      --error: #C46A57;
+    }
+    [data-theme="dark"][data-palette="graphite"] {
+      --clay: #C9C5BD;          --clay-soft: rgba(201, 197, 189, 0.16);
+      --sage: #97A88C;
+      --gold: #D4B07A;
+      --error: #C46A57;
+    }
+    [data-theme="dark"] .risk-med { color: #D4B07A; }
+
+    /* Palette switcher (demo-only) */
+    .palette-bar {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .palette-bar-label {
+      font-size: 10px;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+    .pal-btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 5px 10px 5px 6px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      font-size: 11px;
+      color: var(--text-muted);
+      transition: color 120ms ease-out, border-color 120ms ease-out;
+    }
+    .pal-btn:hover { color: var(--text); border-color: var(--border-strong); }
+    .pal-btn.is-active { color: var(--text); border-color: var(--clay); }
+    .pal-swatch {
+      display: inline-flex; gap: 2px;
+    }
+    .pal-swatch span {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      display: block;
+    }
+    .pal-terracotta .pal-swatch span:nth-child(1) { background: #B5654A; }
+    .pal-terracotta .pal-swatch span:nth-child(2) { background: #6F7F65; }
+    .pal-terracotta .pal-swatch span:nth-child(3) { background: #B8924A; }
+    .pal-slate .pal-swatch span:nth-child(1) { background: #4A6B8A; }
+    .pal-slate .pal-swatch span:nth-child(2) { background: #5C8A87; }
+    .pal-slate .pal-swatch span:nth-child(3) { background: #B8924A; }
+    .pal-slate-dark .pal-swatch span:nth-child(1) { background: #0B1215; }
+    .pal-slate-dark .pal-swatch span:nth-child(2) { background: #6B8FB0; }
+    .pal-slate-dark .pal-swatch span:nth-child(3) { background: #7AAAA6; }
+    .pal-graphite .pal-swatch span:nth-child(1) { background: #3A3A3A; }
+    .pal-graphite .pal-swatch span:nth-child(2) { background: #6F7F65; }
+    .pal-graphite .pal-swatch span:nth-child(3) { background: #C49A3D; }
+  </style>
+</head>
+<body data-palette="terracotta">
+  <div class="palette-bar">
+    <span class="palette-bar-label">Accent palette</span>
+    <button class="pal-btn pal-terracotta is-active" data-palette="terracotta">
+      <span class="pal-swatch"><span></span><span></span><span></span></span>
+      Terracotta
+    </button>
+    <button class="pal-btn pal-slate" data-palette="slate">
+      <span class="pal-swatch"><span></span><span></span><span></span></span>
+      Slate
+    </button>
+    <button class="pal-btn pal-slate-dark" data-palette="slate-dark">
+      <span class="pal-swatch"><span></span><span></span><span></span></span>
+      Slate · Black
+    </button>
+    <button class="pal-btn pal-graphite" data-palette="graphite">
+      <span class="pal-swatch"><span></span><span></span><span></span></span>
+      Graphite
+    </button>
+  </div>
+
+
+  <div class="app">
+    <!-- ============== TOPBAR ============== -->
+    <header class="topbar">
+      <button class="menu-btn" aria-label="Toggle navigation">
+        <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 4h11M2 7.5h11M2 11h11"/></svg>
+      </button>
+      <span class="wordmark">CodeCouncil</span>
+      <span class="topbar-divider"></span>
+      <nav class="tab-switcher" aria-label="Workspace view">
+        <button class="tab is-active" data-tab="ask">Ask</button>
+        <button class="tab" data-tab="review">Review</button>
+      </nav>
+      <div class="topbar-meta" id="topbar-repo">
+        repo: <span class="repo-name" id="topbar-repo-name">code-council-local</span>
+      </div>
+      <div class="theme-toggle" role="group" aria-label="Theme">
+        <button id="t-light" class="is-active" aria-label="Light theme" aria-pressed="true">☀</button>
+        <button id="t-dark" aria-label="Dark theme" aria-pressed="false">☾</button>
+      </div>
+    </header>
+
+    <!-- ============== SIDEBAR ============== -->
+    <aside class="sidebar">
+      <div>
+        <div class="brand-name">CodeCouncil</div>
+        <div class="brand-sub">AI Codebase Intelligence</div>
+        <div class="brand-divider"></div>
+      </div>
+
+      <div>
+        <div class="section-label">Repositories</div>
+        <div class="repos" id="repo-list"></div>
+
+        <!-- Idle: collapsed button -->
+        <button class="add-repo-btn" id="add-btn" type="button">
+          <span class="plus">+</span> Index Repository
+        </button>
+
+        <!-- Open: ingest form (hidden by default) -->
+        <form class="add-repo-form" id="ingest-form" hidden>
+          <button type="button" class="form-close" id="ing-close">Close ×</button>
+          <div class="add-repo-tabs" role="tablist">
+            <button type="button" class="tab-link is-active" data-src="github">github</button>
+            <span class="sep">·</span>
+            <button type="button" class="tab-link" data-src="local">local</button>
+          </div>
+          <div class="field">
+            <label class="field-label" for="ing-path" id="ing-path-label">Repository URL</label>
+            <input id="ing-path" class="input" placeholder="https://github.com/owner/repo" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="ing-id">Identifier <span style="text-transform: none; letter-spacing: 0;">(optional)</span></label>
+            <input id="ing-id" class="input" placeholder="auto-derived from path" autocomplete="off" />
+          </div>
+          <div class="form-feedback" id="ing-feedback" hidden></div>
+          <div class="form-error" id="ing-error" hidden></div>
+          <button type="submit" class="submit-btn" id="ing-submit">Index Repository</button>
+        </form>
+      </div>
+
+      <div class="sidebar-footer">
+        <span class="health-dot" id="health-dot"></span>
+        <span id="health-label">operational</span>
+      </div>
+    </aside>
+
+    <!-- ============== MAIN · ASK ============== -->
+    <main class="main">
+      <div class="view-pane" data-pane="ask">
+        <div class="chat-area" id="chat-area" aria-live="polite">
+          <!-- empty state injected by JS based on activeRepo -->
+        </div>
+
+        <div class="chat-input">
+          <input class="input" id="chat-input" placeholder="Ask anything about this repository..." />
+          <div class="chat-input-footer">
+            <span>Press Enter to send · Shift+Enter for newline</span>
+            <button class="send-btn" id="chat-send" disabled>Send</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============== MAIN · REVIEW ============== -->
+      <div class="view-pane is-hidden" data-pane="review">
+        <div class="review-area">
+          <p class="review-sub">Submit a proposed code change or pull request description. Three specialized agents (Security, Performance, Architecture) will analyze it against <strong id="review-target">code-council-local</strong>.</p>
+
+          <form class="review-form" onsubmit="event.preventDefault();">
+            <div class="review-form-inner">
+              <div class="field">
+                <label class="field-label" for="change-desc">Change Description / Diff summary</label>
+                <textarea id="change-desc" class="textarea" placeholder="e.g. Adding GitHub URL cloning with subprocess in the ingestion layer.">Add input validation to the divide function — reject negative divisors and surface a clearer error message to callers.</textarea>
+              </div>
+              <div class="review-form-footer">
+                <span class="review-meta">Target: <span id="review-target-meta">code-council-local</span></span>
+                <button type="submit" class="btn-primary">▶ Run Review</button>
+              </div>
+            </div>
+          </form>
+
+          <div class="verdict-banner is-warn">
+            <div class="verdict-row">
+              <span class="verdict-label">Approve with changes</span>
+              <span class="verdict-meta">3 agents · 2 rounds · 6s</span>
+            </div>
+            <p class="verdict-summary">Validation is straightforward and improves robustness, but Performance flags repeated regex compilation in the proposed validator. Architecture suggests a single guard clause instead of stacked checks.</p>
+            <div class="verdict-pills">
+              <span class="pill">3/3 agents completed</span>
+              <span class="pill">2 risks flagged</span>
+              <span class="pill">1 revised opinion</span>
+            </div>
+          </div>
+
+          <div class="timeline">
+            <div class="tl-agent">
+              <div class="tl-agent-header">
+                <div class="tl-agent-name">Agent · <strong>Security</strong></div>
+              </div>
+              <div class="tl-rounds">
+                <div class="tl-cell">
+                  <div class="tl-cell-top">
+                    <span class="tl-round-label">Round 1</span>
+                    <div class="tl-cell-badges">
+                      <span class="risk-badge risk-low">Low</span>
+                      <span class="agent-status is-ok">ok</span>
+                    </div>
+                  </div>
+                  <p class="tl-opinion">Rejecting negative divisors is safe. No new attack surface; error message does not leak internals.</p>
+                </div>
+                <div class="tl-cell">
+                  <div class="tl-cell-top">
+                    <span class="tl-round-label">Round 2</span>
+                    <div class="tl-cell-badges">
+                      <span class="risk-badge risk-low">Low</span>
+                      <span class="agent-status is-ok">ok</span>
+                    </div>
+                  </div>
+                  <p class="tl-opinion">Confirmed. Agrees with the guard clause revision.</p>
+                  <span class="tl-revised">↺ revised</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="tl-agent">
+              <div class="tl-agent-header">
+                <div class="tl-agent-name">Agent · <strong>Performance</strong></div>
+              </div>
+              <div class="tl-rounds">
+                <div class="tl-cell">
+                  <div class="tl-cell-top">
+                    <span class="tl-round-label">Round 1</span>
+                    <div class="tl-cell-badges">
+                      <span class="risk-badge risk-med">Medium</span>
+                      <span class="agent-status is-warn">warn</span>
+                    </div>
+                  </div>
+                  <p class="tl-opinion">Proposed validator compiles a regex per call. Hoist it to module scope.</p>
+                </div>
+                <div class="tl-cell">
+                  <div class="tl-cell-top">
+                    <span class="tl-round-label">Round 2</span>
+                    <div class="tl-cell-badges">
+                      <span class="risk-badge risk-low">Low</span>
+                      <span class="agent-status is-ok">ok</span>
+                    </div>
+                  </div>
+                  <p class="tl-opinion">Revision acceptable. Hoisted constant resolves the concern.</p>
+                  <span class="tl-revised">↺ revised</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="tl-agent">
+              <div class="tl-agent-header">
+                <div class="tl-agent-name">Agent · <strong>Architecture</strong></div>
+              </div>
+              <div class="tl-rounds">
+                <div class="tl-cell">
+                  <div class="tl-cell-top">
+                    <span class="tl-round-label">Round 1</span>
+                    <div class="tl-cell-badges">
+                      <span class="risk-badge risk-low">Low</span>
+                      <span class="agent-status is-ok">ok</span>
+                    </div>
+                  </div>
+                  <p class="tl-opinion">Stacked <code>if</code> checks should collapse into a single early-return guard.</p>
+                </div>
+                <div class="tl-cell">
+                  <div class="tl-cell-top">
+                    <span class="tl-round-label">Round 2</span>
+                    <div class="tl-cell-badges">
+                      <span class="risk-badge risk-low">Low</span>
+                      <span class="agent-status is-ok">ok</span>
+                    </div>
+                  </div>
+                  <p class="tl-opinion">Confirmed simplification in the revised diff.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // ============================================================
+    // Demo-only interactive mock. Does not touch the real app.
+    // State is in-memory; refresh to reset.
+    // ============================================================
+    (function () {
+      var root = document.documentElement;
+
+      // ---------- Theme ----------
+      var light = document.getElementById('t-light');
+      var dark = document.getElementById('t-dark');
+      function setTheme(mode) {
+        if (mode === 'dark') root.setAttribute('data-theme', 'dark');
+        else root.removeAttribute('data-theme');
+        var isDark = mode === 'dark';
+        light.classList.toggle('is-active', !isDark);
+        dark.classList.toggle('is-active', isDark);
+        light.setAttribute('aria-pressed', String(!isDark));
+        dark.setAttribute('aria-pressed', String(isDark));
+      }
+      light.addEventListener('click', function () { setTheme('light'); });
+      dark.addEventListener('click', function () { setTheme('dark'); });
+
+      // ---------- Tab switching ----------
+      var tabs = document.querySelectorAll('.tab[data-tab]');
+      var panes = document.querySelectorAll('.view-pane[data-pane]');
+      function showTab(name) {
+        tabs.forEach(function (t) { t.classList.toggle('is-active', t.getAttribute('data-tab') === name); });
+        panes.forEach(function (p) { p.classList.toggle('is-hidden', p.getAttribute('data-pane') !== name); });
+      }
+      tabs.forEach(function (t) {
+        t.addEventListener('click', function () { showTab(t.getAttribute('data-tab')); });
+      });
+
+      // ---------- App state ----------
+      var state = {
+        repos: ['code-council-local'],
+        activeRepo: 'code-council-local',
+        sourceType: 'github',
+        chat: [] // {role, content, citations?, isError?, isTyping?}
+      };
+
+      // ---------- Sidebar: render repo list ----------
+      var repoList = document.getElementById('repo-list');
+      function renderRepos() {
+        repoList.innerHTML = '';
+        state.repos.forEach(function (r) {
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'repo-item' + (r === state.activeRepo ? ' is-active' : '');
+          btn.setAttribute('aria-current', r === state.activeRepo ? 'true' : 'false');
+          btn.innerHTML =
+            '<svg class="icon" viewBox="0 0 16 16" fill="' + (r === state.activeRepo ? 'currentColor' : 'none') +
+            '" stroke="currentColor" stroke-width="1.4"><path d="M1.5 4.5A1.5 1.5 0 013 3h4l1.5 1.5h4.5A1.5 1.5 0 0114.5 6v6.5A1.5 1.5 0 0113 14H3a1.5 1.5 0 01-1.5-1.5v-8z"/></svg>' +
+            '<span class="repo-name"></span>';
+          btn.querySelector('.repo-name').textContent = r;
+          btn.addEventListener('click', function () { selectRepo(r); });
+          repoList.appendChild(btn);
+        });
+      }
+
+      // ---------- Topbar + review target sync ----------
+      var topbarName = document.getElementById('topbar-repo-name');
+      var reviewTarget = document.getElementById('review-target');
+      var reviewTargetMeta = document.getElementById('review-target-meta');
+      function syncMeta() {
+        topbarName.textContent = state.activeRepo || 'none';
+        var t = state.activeRepo || 'no repository';
+        reviewTarget.textContent = t;
+        reviewTargetMeta.textContent = t;
+      }
+
+      function selectRepo(r) {
+        state.activeRepo = r;
+        state.chat = []; // clear chat on switch
+        renderRepos();
+        syncMeta();
+        renderChat();
+      }
+
+      // ---------- Ingest form ----------
+      var addBtn = document.getElementById('add-btn');
+      var form = document.getElementById('ingest-form');
+      var ingClose = document.getElementById('ing-close');
+      var ingPath = document.getElementById('ing-path');
+      var ingPathLabel = document.getElementById('ing-path-label');
+      var ingId = document.getElementById('ing-id');
+      var ingSubmit = document.getElementById('ing-submit');
+      var ingFeedback = document.getElementById('ing-feedback');
+      var ingError = document.getElementById('ing-error');
+      var srcTabs = form.querySelectorAll('.tab-link[data-src]');
+
+      addBtn.addEventListener('click', function () {
+        form.hidden = false;
+        addBtn.hidden = true;
+        ingPath.focus();
+      });
+      ingClose.addEventListener('click', function () { closeIngest(); });
+
+      function closeIngest() {
+        form.hidden = true;
+        addBtn.hidden = false;
+        ingPath.value = '';
+        ingId.value = '';
+        ingFeedback.hidden = true;
+        ingError.hidden = true;
+        ingSubmit.disabled = false;
+        ingSubmit.textContent = 'Index Repository';
+      }
+
+      srcTabs.forEach(function (t) {
+        t.addEventListener('click', function () {
+          srcTabs.forEach(function (x) { x.classList.remove('is-active'); });
+          t.classList.add('is-active');
+          state.sourceType = t.getAttribute('data-src');
+          if (state.sourceType === 'github') {
+            ingPathLabel.textContent = 'Repository URL';
+            ingPath.placeholder = 'https://github.com/owner/repo';
+          } else {
+            ingPathLabel.textContent = 'Folder path';
+            ingPath.placeholder = 'D:/projects/my-repo';
+          }
+        });
+      });
+
+      function deriveId(path) {
+        var cleaned = path.replace(/\/+$/, '').replace(/\.git$/, '');
+        var parts = cleaned.split(/[\/\\]/).filter(Boolean);
+        return parts[parts.length - 1] || 'repository';
+      }
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var path = ingPath.value.trim();
+        if (!path) {
+          ingError.textContent = 'Provide a GitHub URL or directory path.';
+          ingError.hidden = false;
+          ingFeedback.hidden = true;
+          return;
+        }
+        ingSubmit.disabled = true;
+        ingSubmit.textContent = 'Indexing…';
+        ingError.hidden = true;
+        ingFeedback.hidden = true;
+
+        // Fake the network call
+        setTimeout(function () {
+          // Simulate error on certain inputs
+          if (/missing|does-not-exist|empty/i.test(path)) {
+            ingError.textContent = 'Path does not exist or is not a directory.';
+            ingError.hidden = false;
+            ingSubmit.disabled = false;
+            ingSubmit.textContent = 'Try again';
+            return;
+          }
+          var id = ingId.value.trim() || deriveId(path);
+          var chunks = 80 + Math.floor(Math.random() * 500);
+          if (state.repos.indexOf(id) === -1) state.repos.push(id);
+          ingFeedback.textContent = 'Indexed ' + chunks + ' chunks for ' + id + '.';
+          ingFeedback.hidden = false;
+
+          // Auto-close + select new repo
+          setTimeout(function () {
+            selectRepo(id);
+            closeIngest();
+          }, 1100);
+        }, 900);
+      });
+
+      // ---------- Chat ----------
+      var chatArea = document.getElementById('chat-area');
+      var chatInput = document.getElementById('chat-input');
+      var chatSend = document.getElementById('chat-send');
+
+      function escapeHtml(s) {
+        return s.replace(/[&<>"']/g, function (c) {
+          return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+        });
+      }
+
+      function mockReply(q) {
+        var lower = q.toLowerCase();
+        if (/cookie|baking|cake|recipe/.test(lower)) {
+          return { content: 'No relevant code found for this repository. Try a different question, or check that the repository has been indexed.', citations: [], isError: true };
+        }
+        if (/error|divide|exception/.test(lower)) {
+          return {
+            content: 'The `divide` function in `math_ops.py` validates the divisor and raises a `ValueError` with a descriptive message when given zero. It returns a float and propagates any underlying numeric exceptions from the operands.\n\nSpecifically:\n- It checks `b == 0` early and raises before any division occurs.\n- It returns `a / b` as a `float`, so integer inputs become floats.\n- It does not catch `TypeError`; non-numeric inputs surface to the caller.',
+            citations: [
+              { file: 'math_ops.py', lines: 'L4-L12' },
+              { file: 'tests/test_math_ops.py', lines: 'L18-L25' }
+            ]
+          };
+        }
+        if (/ingest|index|repository/.test(lower)) {
+          return {
+            content: 'Ingestion lives in `backend/core/chunking.py` and `backend/api/main.py`. The `/ingest` endpoint walks the directory, AST-chunks Python files, embeds them with sentence-transformers, and stores the vectors in ChromaDB under a per-repo collection.\n\nThe collection name is derived from `repo_id`; re-indexing the same id replaces the collection.',
+            citations: [
+              { file: 'backend/api/main.py', lines: 'L24-L60' },
+              { file: 'backend/core/chunking.py', lines: 'L96-L132' }
+            ]
+          };
+        }
+        if (/gemini|llm|model|api/.test(lower)) {
+          return {
+            content: 'Gemini calls go through `backend/core/generation.py`. The wrapper retries on 429 with exponential backoff and surfaces a clear error after the final attempt. The agent orchestration layer calls this directly without a framework wrapper.',
+            citations: [
+              { file: 'backend/core/generation.py', lines: 'L40-L80' }
+            ]
+          };
+        }
+        // Generic fallback
+        return {
+          content: 'I don\'t have a canned answer for that question in this demo, but the real backend would query ChromaDB for relevant chunks and synthesize a grounded response with file/line citations. Try one of the suggested chips.',
+          citations: [
+            { file: 'backend/core/retrieval.py', lines: 'L1-L40' }
+          ]
+        };
+      }
+
+      function renderChat() {
+        chatArea.innerHTML = '';
+        if (state.chat.length === 0) {
+          var empty = document.createElement('div');
+          empty.className = 'empty-state';
+          if (state.activeRepo) {
+            empty.innerHTML =
+              '<h1 class="empty-title">Ask ' + escapeHtml(state.activeRepo) + '</h1>' +
+              '<p class="empty-sub">Ask natural language questions about architecture, functions, or data flows. Answers include exact file and line citations.</p>' +
+              '<div class="suggest-chips">' +
+                '<button class="chip" data-q="How does ingestion work?">How does ingestion work?</button>' +
+                '<button class="chip" data-q="What does the divide function do?">What does the divide function do?</button>' +
+                '<button class="chip" data-q="Where is the Gemini call made?">Where is the Gemini call made?</button>' +
+              '</div>';
+          } else {
+            empty.innerHTML =
+              '<h1 class="empty-title">No Repository Selected</h1>' +
+              '<p class="empty-sub">Select or index a repository in the sidebar to start asking questions.</p>';
+          }
+          empty.querySelectorAll('.chip').forEach(function (c) {
+            c.addEventListener('click', function () { sendMessage(c.getAttribute('data-q')); });
+          });
+          chatArea.appendChild(empty);
+          return;
+        }
+
+        state.chat.forEach(function (m, i) {
+          var row = document.createElement('div');
+          row.className = 'msg-row ' + m.role;
+          if (m.isTyping) {
+            row.innerHTML =
+              '<div class="msg-label">CodeCouncil</div>' +
+              '<div class="msg-bubble assistant"><span class="typing">thinking <span class="dots"><span></span><span></span><span></span></span></span></div>';
+          } else {
+            var label = m.role === 'user' ? 'Question' : 'CodeCouncil';
+            var bubbleCls = 'msg-bubble ' + m.role + (m.isError ? ' error' : '');
+            var html = '<div class="msg-label">' + label + '</div>';
+            html += '<div class="' + bubbleCls + '">' + escapeHtml(m.content) + '</div>';
+            if (m.citations && m.citations.length) {
+              html += '<div class="citations"><div class="citations-label">Citations</div>';
+              m.citations.forEach(function (c) {
+                html += '<div class="citation"><span class="file">' + escapeHtml(c.file) + '</span><span class="lines">' + escapeHtml(c.lines) + '</span></div>';
+              });
+              html += '</div>';
+            }
+            if (m.role === 'assistant' && !m.isError && !m.isTyping) {
+              html += '<div class="msg-actions">' +
+                '<button class="msg-action-btn" data-act="copy" data-i="' + i + '">Copy</button>' +
+                '<button class="msg-action-btn" data-act="regen" data-i="' + i + '">Regenerate</button>' +
+              '</div>';
+            }
+            row.innerHTML = html;
+          }
+          chatArea.appendChild(row);
+        });
+
+        // Wire action buttons
+        chatArea.querySelectorAll('.msg-action-btn').forEach(function (b) {
+          b.addEventListener('click', function () {
+            var i = parseInt(b.getAttribute('data-i'), 10);
+            var act = b.getAttribute('data-act');
+            if (act === 'copy') {
+              var text = (state.chat[i].content || '');
+              if (navigator.clipboard) navigator.clipboard.writeText(text);
+              b.textContent = 'Copied';
+              setTimeout(function () { b.textContent = 'Copy'; }, 1500);
+            } else if (act === 'regen') {
+              // Find the most recent user message before this assistant
+              var userMsg = null;
+              for (var j = i - 1; j >= 0; j--) if (state.chat[j].role === 'user') { userMsg = state.chat[j].content; break; }
+              if (userMsg) sendMessage(userMsg, true);
+            }
+          });
+        });
+
+        chatArea.scrollTop = chatArea.scrollHeight;
+      }
+
+      function sendMessage(text, isRegen) {
+        if (!state.activeRepo) return;
+        var q = (text || chatInput.value).trim();
+        if (!q || chatSend.disabled) return;
+        if (!isRegen) chatInput.value = '';
+        if (!isRegen) {
+          state.chat.push({ role: 'user', content: q });
+        } else {
+          // Remove the last assistant, then re-add user to keep alignment
+          for (var k = state.chat.length - 1; k >= 0; k--) {
+            if (state.chat[k].role === 'assistant') { state.chat.splice(k, 1); break; }
+          }
+        }
+        state.chat.push({ role: 'assistant', isTyping: true });
+        renderChat();
+        chatSend.disabled = true;
+
+        setTimeout(function () {
+          // Pop typing, push real reply
+          for (var k = state.chat.length - 1; k >= 0; k--) {
+            if (state.chat[k].isTyping) { state.chat.splice(k, 1); break; }
+          }
+          var reply = mockReply(q);
+          state.chat.push({ role: 'assistant', content: reply.content, citations: reply.citations, isError: reply.isError });
+          renderChat();
+          chatSend.disabled = false;
+        }, 900);
+      }
+
+      chatSend.addEventListener('click', function () { sendMessage(); });
+      chatInput.addEventListener('input', function () {
+        chatSend.disabled = !state.activeRepo || !chatInput.value.trim();
+      });
+      chatInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          sendMessage();
+        }
+      });
+
+      // ---------- Palette switcher ----------
+      var palBtns = document.querySelectorAll('.pal-btn[data-palette]');
+      palBtns.forEach(function (b) {
+        b.addEventListener('click', function () {
+          document.body.setAttribute('data-palette', b.getAttribute('data-palette'));
+          palBtns.forEach(function (x) { x.classList.toggle('is-active', x === b); });
+        });
+      });
+
+      // ---------- Init ----------
+      renderRepos();
+      syncMeta();
+      renderChat();
+    })();
+  </script>
+</body>
+</html>

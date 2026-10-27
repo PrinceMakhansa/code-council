@@ -1,5 +1,5 @@
-import { useState, useRef } from 'react';
-import { Play, WarningCircle, ArrowUpRight } from '@phosphor-icons/react';
+import { useState, useRef, useEffect } from 'react';
+import { Play, WarningCircle, X, ArrowUpRight } from '@phosphor-icons/react';
 import { requestReview } from '../services/api';
 import { ROLE_META } from '../lib/reviewHelpers';
 import ReviewTimeline from './ReviewTimeline';
@@ -11,14 +11,31 @@ const EXAMPLES = [
   'Return raw exception messages from /ask to the client.',
 ];
 
+const REVIEW_TIMEOUT_MS = 120000;
+
+function isAbortError(err) {
+  return err?.name === 'AbortError';
+}
+
+function scrollBehavior() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+}
+
 export default function ReviewView({ activeRepo }) {
   const [desc, setDesc] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [cancelled, setCancelled] = useState(false);
   const [result, setResult] = useState(null);
   const areaRef = useRef(null);
   const resultRef = useRef(null);
   const textareaRef = useRef(null);
+  const controllerRef = useRef(null);
+  const requestGenRef = useRef(0);
+  const repoAtRequestRef = useRef(null);
+  const timedOutRef = useRef(false);
+  const latestRepoRef = useRef(activeRepo);
+  latestRepoRef.current = activeRepo;
 
   useGSAP(() => {
     if (!result) return;
@@ -35,26 +52,64 @@ export default function ReviewView({ activeRepo }) {
     return () => mm.revert();
   }, { scope: resultRef, dependencies: [result] });
 
+  useEffect(() => () => {
+    controllerRef.current?.abort();
+  }, []);
+
   const handleReview = async (e) => {
     e.preventDefault();
     if (!desc.trim() || loading || !activeRepo) return;
     setLoading(true);
     setError('');
+    setCancelled(false);
     setResult(null);
 
+    const gen = ++requestGenRef.current;
+    repoAtRequestRef.current = activeRepo;
+    const controller = new AbortController();
+    controllerRef.current = controller;
+    const timeoutId = setTimeout(() => {
+      timedOutRef.current = true;
+      controller.abort();
+    }, REVIEW_TIMEOUT_MS);
+
     try {
-      const data = await requestReview(desc.trim(), activeRepo);
+      const data = await requestReview(desc.trim(), activeRepo, controller.signal);
+      // Drop the response if this request is stale or the repo changed mid-flight.
+      if (gen !== requestGenRef.current || repoAtRequestRef.current !== latestRepoRef.current) {
+        return;
+      }
       setResult(data);
     } catch (err) {
+      if (gen !== requestGenRef.current) return;
+      if (isAbortError(err)) {
+        if (timedOutRef.current) setError('Review request timed out.');
+        else setCancelled(true);
+        return;
+      }
       setError(err.message || 'Review request failed.');
     } finally {
-      setLoading(false);
-      requestAnimationFrame(() => {
-        const scroller = areaRef.current;
-        if (!scroller) return;
-        scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' });
-      });
+      clearTimeout(timeoutId);
+      timedOutRef.current = false;
+      if (gen === requestGenRef.current) {
+        controllerRef.current = null;
+        setLoading(false);
+        requestAnimationFrame(() => {
+          const scroller = areaRef.current;
+          if (!scroller || typeof scroller.scrollTo !== 'function') return;
+          scroller.scrollTo({ top: scroller.scrollHeight, behavior: scrollBehavior() });
+        });
+      }
     }
+  };
+
+  const cancelReview = () => {
+    if (!loading) return;
+    requestGenRef.current++;
+    controllerRef.current?.abort();
+    controllerRef.current = null;
+    setLoading(false);
+    setCancelled(true);
   };
 
   const applyExample = (text) => {
@@ -92,6 +147,16 @@ export default function ReviewView({ activeRepo }) {
             </div>
             <div className="review-form-footer">
               <span className="review-meta">Target: {activeRepo || 'none selected'}</span>
+              {loading && (
+                <button
+                  type="button"
+                  className="btn-ghost btn-cancel"
+                  onClick={cancelReview}
+                >
+                  <X size={13} weight="bold" aria-hidden="true" />
+                  Cancel
+                </button>
+              )}
               <button
                 type="submit"
                 className="btn-primary"
@@ -111,8 +176,22 @@ export default function ReviewView({ activeRepo }) {
           </div>
         )}
 
+        {cancelled && !loading && !result && !error && (
+          <div className="inline-msg" role="status">
+            <span>Review cancelled.</span>
+          </div>
+        )}
+
         {loading && (
-          <div className="agents-bento skeleton-bento" aria-label="Review in progress">
+          <div
+            className="agents-bento skeleton-bento"
+            role="status"
+            aria-live="polite"
+            aria-label="Review in progress"
+          >
+            <span className="sr-only">
+              Security, Performance and Architecture agents are reviewing this change…
+            </span>
             {[0, 1, 2].map((i) => (
               <div key={i} className="skel-card">
                 <div className="skel-line" style={{ width: '30%' }} />
@@ -123,7 +202,7 @@ export default function ReviewView({ activeRepo }) {
           </div>
         )}
 
-        {!loading && !result && !error && (
+        {!loading && !result && !error && !cancelled && (
           <div className="review-empty">
             <div className="review-empty-main">
               <h2 className="empty-title">What the council checks</h2>
@@ -161,15 +240,16 @@ export default function ReviewView({ activeRepo }) {
               </div>
             </div>
 
-            <figure className="empty-visual" aria-hidden="true">
-              <img src="/empty-review.png" alt="" />
-            </figure>
           </div>
         )}
 
         {result && (
           <div ref={resultRef}>
-            <div className={`verdict-banner ${approved ? 'approved' : 'needs-changes'}`}>
+            <div
+              className={`verdict-banner ${approved ? 'approved' : 'needs-changes'}`}
+              role="status"
+              aria-live="polite"
+            >
               <div className="verdict-tag">Council verdict</div>
               <div className={`verdict-title ${approved ? 'approved' : 'needs-changes'}`}>
                 {result.verdict}

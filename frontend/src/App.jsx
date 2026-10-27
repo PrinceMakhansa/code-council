@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import ChatView from './components/ChatView';
@@ -7,6 +7,8 @@ import SkipLink from './components/SkipLink';
 import { checkHealth } from './services/api';
 
 const THEME_COLOR = { dark: '#0b1220', light: '#f8fafc' };
+const HEALTH_POLL_MS = 8000;
+const MOBILE_DRAWER_QUERY = '(max-width: 860px)';
 
 function initialTheme() {
   try {
@@ -22,9 +24,10 @@ export default function App() {
   const [activeTab, setActiveTab] = useState('chat');
   const [repos, setRepos] = useState(['code-council']);
   const [activeRepo, setActiveRepo] = useState('code-council');
-  const [isHealthy, setIsHealthy] = useState(false);
+  const [healthStatus, setHealthStatus] = useState('checking');
   const [navOpen, setNavOpen] = useState(false);
   const [theme, setTheme] = useState(initialTheme);
+  const wasNavOpenRef = useRef(false);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -38,16 +41,18 @@ export default function App() {
   }, [theme]);
 
   useEffect(() => {
-    let mounted = true;
-    const check = async () => {
+    let active = true;
+    let timerId;
+    const poll = async () => {
       const healthy = await checkHealth();
-      if (mounted) setIsHealthy(healthy);
+      if (!active) return;
+      setHealthStatus(healthy ? 'online' : 'offline');
+      timerId = setTimeout(poll, HEALTH_POLL_MS);
     };
-    check();
-    const id = setInterval(check, 8000);
+    poll();
     return () => {
-      mounted = false;
-      clearInterval(id);
+      active = false;
+      clearTimeout(timerId);
     };
   }, []);
 
@@ -58,6 +63,16 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
+  }, [navOpen]);
+
+  useEffect(() => {
+    if (navOpen && !wasNavOpenRef.current && window.matchMedia(MOBILE_DRAWER_QUERY).matches) {
+      document.getElementById('workspace-navigation')?.focus();
+    }
+    if (!navOpen && wasNavOpenRef.current) {
+      document.getElementById('nav-menu-button')?.focus();
+    }
+    wasNavOpenRef.current = navOpen;
   }, [navOpen]);
 
   const handleSelectRepo = (id) => {
@@ -82,7 +97,10 @@ export default function App() {
         repos={repos}
         activeRepo={activeRepo}
         onSelectRepo={handleSelectRepo}
-        isHealthy={isHealthy}
+        isHealthy={healthStatus === 'online'}
+        healthStatus={healthStatus}
+        navOpen={navOpen}
+        onCloseNav={() => setNavOpen(false)}
       />
       <div className="main-area" id="main-content" tabIndex={-1}>
         <Header
@@ -92,10 +110,11 @@ export default function App() {
           onMenu={() => setNavOpen(true)}
           theme={theme}
           onToggleTheme={toggleTheme}
+          navOpen={navOpen}
         />
         {activeTab === 'chat'
-          ? <ChatView activeRepo={activeRepo} />
-          : <ReviewView activeRepo={activeRepo} />}
+          ? <ChatView key={activeRepo} activeRepo={activeRepo} />
+          : <ReviewView key={activeRepo} activeRepo={activeRepo} />}
       </div>
     </div>
   );

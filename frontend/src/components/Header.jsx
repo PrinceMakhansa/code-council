@@ -11,6 +11,7 @@ export default function Header({
   setActiveTab,
   activeRepo,
   onMenu,
+  navOpen,
   theme,
   onToggleTheme,
 }) {
@@ -18,7 +19,15 @@ export default function Header({
 
   return (
     <header className="topbar">
-      <button type="button" className="menu-btn" onClick={onMenu} aria-label="Open navigation">
+      <button
+        type="button"
+        className="menu-btn"
+        id="nav-menu-button"
+        onClick={onMenu}
+        aria-label="Open navigation"
+        aria-expanded={!!navOpen}
+        aria-controls="workspace-navigation"
+      >
         <List size={15} weight="bold" />
       </button>
 

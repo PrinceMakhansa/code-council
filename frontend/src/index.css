@@ -244,6 +244,11 @@ kbd {
   overflow: hidden;
 }
 
+.sidebar-close-btn {
+  display: none;
+  margin-left: auto;
+}
+
 .sidebar-brand {
   height: 56px;
   padding: 0 16px;
@@ -700,7 +705,7 @@ kbd {
   margin: auto 0;
   width: 100%;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 260px;
+  grid-template-columns: minmax(0, 1fr);
   gap: 32px;
   align-items: center;
   padding: 8px 0;
@@ -723,34 +728,6 @@ kbd {
   color: var(--text-3);
   line-height: 1.55;
   max-width: 54ch;
-}
-
-.empty-visual {
-  position: relative;
-  margin: 0;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  background: var(--elevated);
-  aspect-ratio: 3 / 4;
-}
-
-.empty-visual img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-  filter: saturate(0.28) contrast(1.03);
-}
-
-.empty-visual::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--bg);
-  opacity: 0.1;
 }
 
 .prompt-list {
@@ -1248,7 +1225,7 @@ textarea.chat-input:focus-visible {
 
 .review-empty {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 260px;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
   border: 1px solid var(--border);
   border-radius: var(--r-md);
@@ -1261,12 +1238,6 @@ textarea.chat-input:focus-visible {
   flex-direction: column;
   gap: 12px;
   min-width: 0;
-}
-
-.review-empty .empty-visual {
-  aspect-ratio: auto;
-  height: 100%;
-  min-height: 300px;
 }
 
 .role-list {
@@ -1662,6 +1633,17 @@ textarea.chat-input:focus-visible {
 
   .app-shell.nav-open .sidebar {
     transform: translateX(0);
+    visibility: visible;
+  }
+
+  /* Keep the closed drawer out of the tab order until the slide-out ends. */
+  .app-shell:not(.nav-open) .sidebar {
+    visibility: hidden;
+    transition: transform 0.24s var(--ease), visibility 0s linear 0.24s;
+  }
+
+  .sidebar-close-btn {
+    display: grid;
   }
 
   .nav-scrim {
@@ -1718,16 +1700,8 @@ textarea.chat-input:focus-visible {
     gap: 16px;
   }
 
-  .empty-state .empty-visual {
-    display: none;
-  }
-
   .review-empty {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .review-empty .empty-visual {
-    display: none;
   }
 
   .tl-lane {
@@ -1776,6 +1750,14 @@ textarea.chat-input:focus-visible {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) and (max-width: 860px) {
+  .sidebar,
+  .app-shell:not(.nav-open) .sidebar,
+  .app-shell.nav-open .sidebar {
+    transition: none;
   }
 }
 

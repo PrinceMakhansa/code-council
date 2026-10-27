@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Plus,
   X,
@@ -27,17 +27,45 @@ function CouncilMark() {
   );
 }
 
-export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy }) {
+function useIsMobile() {
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 860px)').matches);
+  useEffect(() => {
+    const mql = window.matchMedia('(max-width: 860px)');
+    const onChange = (e) => setIsMobile(e.matches);
+    mql.addEventListener('change', onChange);
+    setIsMobile(mql.matches);
+    return () => mql.removeEventListener('change', onChange);
+  }, []);
+  return isMobile;
+}
+
+export default function Sidebar({
+  repos,
+  activeRepo,
+  onSelectRepo,
+  isHealthy,
+  navOpen = true,
+  onCloseNav,
+  healthStatus,
+}) {
   const [adding, setAdding] = useState(false);
   const [sourceType, setSourceType] = useState('github');
   const [inputPath, setInputPath] = useState('');
   const [repoId, setRepoId] = useState('');
   const [loading, setLoading] = useState(false);
   const [feedback, setFeedback] = useState(null);
+  const isMobile = useIsMobile();
+  const navClosed = isMobile && !navOpen;
+  const successTimerRef = useRef(null);
+
+  useEffect(() => () => clearTimeout(successTimerRef.current), []);
+
+  const health = healthStatus || (isHealthy ? 'online' : 'offline');
 
   const handleIngest = async (e) => {
     e.preventDefault();
     if (!inputPath.trim() || loading) return;
+    if (successTimerRef.current) clearTimeout(successTimerRef.current);
     setLoading(true);
     setFeedback(null);
 
@@ -48,7 +76,8 @@ export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy }) 
       const res = await ingestRepository(inputPath.trim(), derivedId);
       setFeedback({ type: 'ok', msg: `Indexed ${res.chunks || 0} chunks successfully.` });
       onSelectRepo(res.repo_id || derivedId);
-      setTimeout(() => {
+      successTimerRef.current = setTimeout(() => {
+        successTimerRef.current = null;
         setAdding(false);
         setInputPath('');
         setRepoId('');
@@ -62,6 +91,10 @@ export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy }) 
   };
 
   const closeForm = () => {
+    if (successTimerRef.current) {
+      clearTimeout(successTimerRef.current);
+      successTimerRef.current = null;
+    }
     setAdding(false);
     setFeedback(null);
     setInputPath('');
@@ -69,13 +102,28 @@ export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy }) 
   };
 
   return (
-    <aside className="sidebar" aria-label="Workspace navigation">
+    <aside
+      className="sidebar"
+      id="workspace-navigation"
+      tabIndex={-1}
+      aria-label="Workspace navigation"
+      aria-hidden={navClosed ? 'true' : undefined}
+      inert={navClosed ? true : undefined}
+    >
       <div className="sidebar-brand">
         <CouncilMark />
         <div>
           <span className="sidebar-logo-text">CodeCouncil</span>
           <span className="sidebar-logo-sub">AI codebase intelligence</span>
         </div>
+        <button
+          type="button"
+          className="sidebar-close-btn btn-ghost btn-icon-only"
+          onClick={onCloseNav}
+          aria-label="Close navigation"
+        >
+          <X size={14} weight="bold" />
+        </button>
       </div>
 
       <div className="sidebar-repos">
@@ -155,7 +203,10 @@ export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy }) 
               </div>
 
               {feedback && (
-                <div className={`inline-msg ${feedback.type}`} role="status">
+                <div
+                  className={`inline-msg ${feedback.type}`}
+                  role={feedback.type === 'err' ? 'alert' : 'status'}
+                >
                   {feedback.type === 'ok'
                     ? <CheckCircle size={13} aria-hidden="true" />
                     : <WarningCircle size={13} aria-hidden="true" />}
@@ -169,7 +220,11 @@ export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy }) 
                   className="btn-primary btn-fill"
                   disabled={loading || !inputPath.trim()}
                 >
-                  {loading ? (sourceType === 'github' ? 'Cloning and indexing' : 'Indexing') : 'Ingest'}
+                  {loading ? (
+                    <span role="status" aria-live="polite">
+                      {sourceType === 'github' ? 'Cloning and indexing' : 'Indexing'}
+                    </span>
+                  ) : 'Ingest'}
                 </button>
                 <button
                   type="button"
@@ -187,9 +242,15 @@ export default function Sidebar({ repos, activeRepo, onSelectRepo, isHealthy }) 
       </div>
 
       <div className="sidebar-footer">
-        <div className="status-pill">
-          <span className={`status-dot${isHealthy ? ' on' : ''}`} aria-hidden="true" />
-          <span>{isHealthy ? 'Backend connected' : 'Backend offline'}</span>
+        <div className="status-pill" aria-busy={health === 'checking' ? 'true' : undefined}>
+          <span className={`status-dot${health === 'online' ? ' on' : ''}`} aria-hidden="true" />
+          <span>
+            {health === 'checking'
+              ? 'Checking backend…'
+              : health === 'online'
+                ? 'Backend connected'
+                : 'Backend offline'}
+          </span>
         </div>
       </div>
     </aside>

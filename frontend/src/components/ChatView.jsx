@@ -1,10 +1,11 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
   FileCode,
   PaperPlaneRight,
   WarningCircle,
   Check,
   Copy,
+  X,
   ArrowUpRight,
 } from '@phosphor-icons/react';
 import { askQuestion } from '../services/api';
@@ -17,19 +18,43 @@ const SUGGESTIONS = [
   'Which files call the Gemini API?',
 ];
 
+function isAbortError(err) {
+  return err?.name === 'AbortError';
+}
+
+function scrollBehavior() {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+}
+
 export default function ChatView({ activeRepo }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [copiedIndex, setCopiedIndex] = useState(null);
+  const [copyFailedIndex, setCopyFailedIndex] = useState(null);
   const areaRef = useRef(null);
   const inputRef = useRef(null);
+  const copyResetTimerRef = useRef(null);
+  const controllerRef = useRef(null);
+  const requestGenRef = useRef(0);
+  const repoAtRequestRef = useRef(null);
+  const latestRepoRef = useRef(activeRepo);
+  latestRepoRef.current = activeRepo;
+
+  const scrollToBottom = () => {
+    const scroller = areaRef.current;
+    if (!scroller || typeof scroller.scrollTo !== 'function') return;
+    scroller.scrollTo({ top: scroller.scrollHeight, behavior: scrollBehavior() });
+  };
 
   useGSAP(() => {
-    const scroller = areaRef.current;
-    if (!scroller) return;
-    scroller.scrollTo({ top: scroller.scrollHeight, behavior: 'smooth' });
+    scrollToBottom();
   }, { scope: areaRef, dependencies: [messages.length, loading] });
+
+  useEffect(() => () => {
+    controllerRef.current?.abort();
+    if (copyResetTimerRef.current) clearTimeout(copyResetTimerRef.current);
+  }, []);
 
   const send = async (text) => {
     const q = (text || input).trim();
@@ -39,8 +64,21 @@ export default function ChatView({ activeRepo }) {
     setMessages((p) => [...p, { role: 'user', content: q }]);
     setLoading(true);
 
+    const gen = ++requestGenRef.current;
+    repoAtRequestRef.current = activeRepo;
+    const controller = new AbortController();
+    controllerRef.current = controller;
+
     try {
-      const data = await askQuestion(q, activeRepo);
+      const data = await askQuestion(q, activeRepo, controller.signal);
+      // Drop the response if this request is stale or the repo changed mid-flight.
+      if (
+        gen !== requestGenRef.current ||
+        repoAtRequestRef.current !== latestRepoRef.current ||
+        controller.signal.aborted
+      ) {
+        return;
+      }
       setMessages((p) => [
         ...p,
         {
@@ -50,6 +88,7 @@ export default function ChatView({ activeRepo }) {
         },
       ]);
     } catch (err) {
+      if (gen !== requestGenRef.current || isAbortError(err)) return;
       setMessages((p) => [
         ...p,
         {
@@ -59,18 +98,47 @@ export default function ChatView({ activeRepo }) {
         },
       ]);
     } finally {
-      setLoading(false);
+      if (gen === requestGenRef.current) {
+        controllerRef.current = null;
+        setLoading(false);
+      }
     }
   };
 
-  const handleCopy = (content, index) => {
-    navigator.clipboard.writeText(content);
-    setCopiedIndex(index);
-    setTimeout(() => setCopiedIndex(null), 1500);
+  const cancelRequest = () => {
+    if (!loading) return;
+    requestGenRef.current++;
+    controllerRef.current?.abort();
+    controllerRef.current = null;
+    setLoading(false);
+    setMessages((p) => [
+      ...p,
+      { role: 'assistant', content: 'Cancelled.', isCancelled: true },
+    ]);
+  };
+
+  const resetCopyFeedback = () => {
+    if (copyResetTimerRef.current) clearTimeout(copyResetTimerRef.current);
+    copyResetTimerRef.current = setTimeout(() => {
+      setCopiedIndex(null);
+      setCopyFailedIndex(null);
+    }, 1500);
+  };
+
+  const handleCopy = async (content, index) => {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedIndex(index);
+      setCopyFailedIndex(null);
+    } catch {
+      setCopiedIndex(null);
+      setCopyFailedIndex(index);
+    }
+    resetCopyFeedback();
   };
 
   const onKey = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       send();
     }
@@ -114,9 +182,6 @@ export default function ChatView({ activeRepo }) {
               )}
             </div>
 
-            <figure className="empty-visual" aria-hidden="true">
-              <img src="/empty-ask.png" alt="" />
-            </figure>
           </div>
         ) : (
           messages.map((msg, i) => (
@@ -128,7 +193,7 @@ export default function ChatView({ activeRepo }) {
                 {msg.isError && (
                   <WarningCircle size={14} className="msg-error-icon" aria-hidden="true" />
                 )}
-                {msg.role === 'assistant' && !msg.isError ? (
+                {msg.role === 'assistant' && !msg.isError && !msg.isCancelled ? (
                   <Markdown>{msg.content}</Markdown>
                 ) : (
                   msg.content
@@ -152,7 +217,7 @@ export default function ChatView({ activeRepo }) {
                   </div>
                 )}
               </div>
-              {msg.role === 'assistant' && !msg.isError && (
+              {msg.role === 'assistant' && !msg.isError && !msg.isCancelled && (
                 <button
                   type="button"
                   onClick={() => handleCopy(msg.content, i)}
@@ -160,7 +225,9 @@ export default function ChatView({ activeRepo }) {
                   title="Copy answer"
                 >
                   {copiedIndex === i ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
-                  <span>{copiedIndex === i ? 'Copied' : 'Copy'}</span>
+                  <span>
+                    {copiedIndex === i ? 'Copied' : copyFailedIndex === i ? 'Copy failed' : 'Copy'}
+                  </span>
                 </button>
               )}
             </div>
@@ -209,6 +276,12 @@ export default function ChatView({ activeRepo }) {
               <kbd>Enter</kbd> to submit, <kbd>Shift</kbd>+<kbd>Enter</kbd> for newline
             </p>
           </div>
+          {loading && (
+            <button type="button" className="btn-ghost btn-cancel" onClick={cancelRequest}>
+              <X size={13} weight="bold" aria-hidden="true" />
+              Cancel
+            </button>
+          )}
           <button
             type="submit"
             className="btn-primary"

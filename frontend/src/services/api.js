@@ -1,8 +1,8 @@
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
-export async function checkHealth() {
+export async function checkHealth(signal) {
   try {
-    const res = await fetch(`${API_BASE_URL}/health`);
+    const res = await fetch(`${API_BASE_URL}/health`, { signal });
     if (!res.ok) return false;
     const data = await res.json();
     return data.status === 'ok';
@@ -11,7 +11,7 @@ export async function checkHealth() {
   }
 }
 
-export async function ingestRepository(repoPath, repoId = '') {
+export async function ingestRepository(repoPath, repoId = '', signal) {
   const res = await fetch(`${API_BASE_URL}/ingest`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -19,6 +19,7 @@ export async function ingestRepository(repoPath, repoId = '') {
       repo_path: repoPath,
       repo_id: repoId.trim() || undefined,
     }),
+    signal,
   });
 
   if (!res.ok) {
@@ -29,7 +30,7 @@ export async function ingestRepository(repoPath, repoId = '') {
   return await res.json();
 }
 
-export async function askQuestion(question, repoId) {
+export async function askQuestion(question, repoId, signal) {
   const res = await fetch(`${API_BASE_URL}/ask`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -37,6 +38,7 @@ export async function askQuestion(question, repoId) {
       question,
       repo_id: repoId,
     }),
+    signal,
   });
 
   if (!res.ok) {
@@ -47,7 +49,7 @@ export async function askQuestion(question, repoId) {
   return await res.json();
 }
 
-export async function requestReview(changeDescription, repoId) {
+export async function requestReview(changeDescription, repoId, signal) {
   const res = await fetch(`${API_BASE_URL}/review`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -55,6 +57,7 @@ export async function requestReview(changeDescription, repoId) {
       change_description: changeDescription,
       repo_id: repoId,
     }),
+    signal,
   });
 
   if (!res.ok) {
